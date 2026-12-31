@@ -1,0 +1,541 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config holds all application configuration
+type Config struct {
+	// Environment: development, staging, production
+	Environment string
+
+	// Service configuration
+	Service ServiceConfig
+
+	// External dependencies
+	Bus      BusConfig
+	Kafka    KafkaConfig
+	Database DatabaseConfig
+	AI       AIConfig
+	Storage  StorageConfig
+	Clinical ClinicalConfig
+	MCP      MCPConfig
+	API      APIConfig
+	Vault    VaultConfig
+	Webhook  WebhookConfig
+}
+
+// WebhookConfig tunes webhook delivery (cmd/dispatcher)
+type WebhookConfig struct {
+	// Timeout of one delivery attempt
+	Timeout time.Duration
+	// MaxAttempts before a delivery is given up
+	MaxAttempts int
+	// RetryMinBackoff and RetryMaxBackoff bound the wait between attempts (it doubles each time)
+	RetryMinBackoff time.Duration
+	RetryMaxBackoff time.Duration
+	// Concurrency is how many deliveries one dispatcher sends at a time
+	Concurrency int
+	// AllowPrivate accepts http:// URLs and private addresses. For local
+	// development: it lets a webhook reach services inside your network.
+	AllowPrivate bool
+}
+
+// VaultConfig configures per-tenant encryption (pkg/vault)
+type VaultConfig struct {
+	// Provider wraps tenant keys: "local" (VAULT_LOCAL_KEK); a KMS-backed
+	// provider implements pkg/vault.KeyWrapper
+	Provider string
+	// DefaultKEK is the platform key-encryption key URI, local://<name>
+	DefaultKEK string
+	// LocalKEK is the base64 32-byte key for the local provider
+	LocalKEK string
+	// KeyCacheTTL bounds how long unwrapped tenant keys stay in memory
+	KeyCacheTTL time.Duration
+}
+
+// TLSConfig configures a TLS client or server connection
+type TLSConfig struct {
+	Enabled bool
+	// CAFile verifies the peer (server CA for clients; client CA for servers requiring client certs)
+	CAFile string
+	// CertFile/KeyFile: the server certificate, or the client certificate for mutual TLS
+	CertFile string
+	KeyFile  string
+	// ServerName overrides the name verified on the server certificate (clients)
+	ServerName string
+}
+
+// ServiceConfig holds service-specific configuration
+type ServiceConfig struct {
+	// Name of the service (api, processor, dispatcher, mcp-server, migrate, bus)
+	Name string
+}
+
+// BusConfig selects and tunes the message bus (pkg/bus)
+type BusConfig struct {
+	// Provider is "postgres" (the default: the platform's own database) or
+	// "kafka"; other transports implement pkg/bus.Publisher/Subscriber
+	Provider string
+	// PollInterval is how often a postgres subscriber looks for messages when idle
+	PollInterval time.Duration
+	// MaxDeliveryAttempts before a message goes to the dead-letter topic
+	MaxDeliveryAttempts int
+	// RetryMinBackoff and RetryMaxBackoff bound redelivery backoff
+	RetryMinBackoff time.Duration
+	RetryMaxBackoff time.Duration
+	// DeadLetterTopic replaces bus.TopicDeadLetter; only tests set it
+	DeadLetterTopic string
+}
+
+// KafkaConfig holds Kafka configuration
+type KafkaConfig struct {
+	Brokers []string
+
+	// TLS to the brokers; client certificate for mutual TLS
+	TLS TLSConfig
+
+	// Consumer settings
+	ConsumerGroup string
+	MinBytes      int
+	MaxBytes      int
+	MaxWait       time.Duration
+
+	// Producer settings
+	BatchSize    int
+	BatchTimeout time.Duration
+	RequiredAcks int
+	Compression  string
+}
+
+// DatabaseConfig holds PostgreSQL configuration
+type DatabaseConfig struct {
+	// Connection string: postgresql://user:pass@host:port/dbname?sslmode=require
+	DSN string
+
+	// Connection pool settings
+	MaxOpenConns    int
+	MaxIdleConns    int
+	ConnMaxLifetime time.Duration
+	ConnMaxIdleTime time.Duration
+
+	// AppRole is assumed (SET LOCAL ROLE) in tenant-scoped transactions so RLS applies.
+	// Empty disables SET ROLE.
+	AppRole string
+}
+
+// AIConfig holds AI provider configuration
+type AIConfig struct {
+	// Primary provider: "claude" or "openai" (any OpenAI-compatible server);
+	// other providers implement pkg/ai.Provider
+	PrimaryProvider string
+
+	// Fallback provider (optional)
+	FallbackProvider string
+
+	// Claude API configuration
+	ClaudeAPIKey string
+	ClaudeModel  string
+
+	// OpenAI-compatible configuration: OpenAI, Azure OpenAI, Ollama, vLLM and others
+	OpenAIBaseURL string
+	OpenAIAPIKey  string
+	OpenAIModel   string
+
+	// AI request timeout
+	Timeout time.Duration
+
+	// Max tokens for responses
+	MaxTokens int
+}
+
+// StorageConfig selects where raw source bytes are stored
+type StorageConfig struct {
+	// Backend: "file" (local disk); other backends implement pkg/storage.Store
+	Backend string
+
+	// Dir is the root directory for the file backend
+	Dir string
+}
+
+// ClinicalConfig holds clinical data pipeline configuration
+type ClinicalConfig struct {
+	// OntologyPath is the generated ontology JSON loaded at startup
+	OntologyPath string
+
+	// PromptsDir is the directory holding extraction/<source_type>.md prompt files
+	PromptsDir string
+}
+
+// MCPConfig configures the MCP server
+type MCPConfig struct {
+	// Port for the Streamable HTTP transport
+	Port int
+
+	// Tokens maps bearer tokens to tenants as "sha256hex:tenant_id" pairs,
+	// comma separated. Only token hashes are configured.
+	Tokens []string
+
+	// StdioTenant is the tenant for the stdio transport (local operator use)
+	StdioTenant string
+
+	// StdioScopes are the scopes of the stdio session (read, write, clinician)
+	StdioScopes []string
+
+	// TLS serves HTTPS; with CAFile set, clients must present a certificate signed by it
+	TLS TLSConfig
+
+	// PublicURL is the MCP endpoint as clients reach it (https://host/mcp).
+	// With sign-in issuers set, it is named in the protected resource metadata
+	// that tells MCP clients where people sign in.
+	PublicURL string
+}
+
+// APIConfig configures the platform API (cmd/api)
+type APIConfig struct {
+	// Port to listen on
+	Port int
+
+	// AdminTokens are sha256 hashes of operator tokens for /v1/admin
+	AdminTokens []string
+
+	// MaxUploadBytes bounds document uploads
+	MaxUploadBytes int64
+
+	// TLS serves HTTPS; with CAFile set, clients must present a certificate signed by it
+	TLS TLSConfig
+
+	// SignInIssuers are the OpenID Connect issuers people and apps sign in
+	// with, as "https://issuer|audience" entries. Empty: system keys only.
+	SignInIssuers []string
+
+	// DeletionWindow is how long an owner can cancel the deletion of their
+	// record before it is erased (NOEMR_DELETION_WINDOW, default 72h)
+	DeletionWindow time.Duration
+}
+
+// Load loads configuration from environment variables
+func Load() (*Config, error) {
+	cfg := &Config{
+		Environment: getEnv("ENVIRONMENT", "development"),
+		Service:     loadServiceConfig(),
+		Bus:         loadBusConfig(),
+		Kafka:       loadKafkaConfig(),
+		Database:    loadDatabaseConfig(),
+		AI:          loadAIConfig(),
+		Storage:     loadStorageConfig(),
+		Clinical:    loadClinicalConfig(),
+		MCP:         loadMCPConfig(),
+		API:         loadAPIConfig(),
+		Vault:       loadVaultConfig(),
+		Webhook:     loadWebhookConfig(),
+	}
+
+	// Validate required fields
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("config validation failed: %w", err)
+	}
+
+	return cfg, nil
+}
+
+// Validate checks if all required configuration is present
+func (c *Config) Validate() error {
+	// Service name is required
+	if c.Service.Name == "" {
+		return fmt.Errorf("SERVICE_NAME is required")
+	}
+
+	// Services have different requirements
+	switch c.Service.Name {
+	case "processor":
+		if c.Database.DSN == "" {
+			return fmt.Errorf("DATABASE_URL is required for processor")
+		}
+		if c.AI.PrimaryProvider == "" {
+			return fmt.Errorf("AI_PRIMARY_PROVIDER is required")
+		}
+
+	case "mcp-server", "migrate", "api", "dispatcher":
+		if c.Database.DSN == "" {
+			return fmt.Errorf("DATABASE_URL is required for %s", c.Service.Name)
+		}
+	}
+
+	if busServices[c.Service.Name] {
+		if err := c.ValidateBus(); err != nil {
+			return err
+		}
+	}
+
+	if vaultServices[c.Service.Name] {
+		if err := c.ValidateVault(); err != nil {
+			return err
+		}
+	}
+
+	if c.Service.Name == "dispatcher" {
+		w := c.Webhook
+		if w.Timeout <= 0 || w.MaxAttempts < 1 || w.RetryMinBackoff <= 0 || w.RetryMaxBackoff < w.RetryMinBackoff {
+			return fmt.Errorf("WEBHOOK_TIMEOUT, WEBHOOK_MAX_ATTEMPTS and WEBHOOK_RETRY_MIN_BACKOFF must be positive, and WEBHOOK_RETRY_MAX_BACKOFF at least the minimum")
+		}
+	}
+	return nil
+}
+
+// vaultServices read or write encrypted tenant data
+var vaultServices = map[string]bool{"processor": true, "api": true, "mcp-server": true, "dispatcher": true}
+
+// busServices publish or consume messages
+var busServices = map[string]bool{"processor": true, "api": true, "dispatcher": true}
+
+// ValidateBus checks the message bus settings
+func (c *Config) ValidateBus() error {
+	b := c.Bus
+	switch b.Provider {
+	case "kafka":
+		if len(c.Kafka.Brokers) == 0 {
+			return fmt.Errorf("KAFKA_BROKERS is required for BUS_PROVIDER=kafka")
+		}
+	case "postgres":
+		if c.Database.DSN == "" {
+			return fmt.Errorf("DATABASE_URL is required for BUS_PROVIDER=postgres")
+		}
+	default:
+		return fmt.Errorf("BUS_PROVIDER must be postgres or kafka")
+	}
+	if b.MaxDeliveryAttempts < 1 {
+		return fmt.Errorf("BUS_MAX_DELIVERY_ATTEMPTS must be at least 1")
+	}
+	if b.RetryMinBackoff < 0 || b.RetryMaxBackoff < b.RetryMinBackoff {
+		return fmt.Errorf("BUS_RETRY_MIN_BACKOFF/BUS_RETRY_MAX_BACKOFF must satisfy 0 <= min <= max")
+	}
+	return nil
+}
+
+// ValidateVault checks the vault settings (required by services handling tenant data)
+func (c *Config) ValidateVault() error {
+	v := c.Vault
+	if v.DefaultKEK == "" {
+		return fmt.Errorf("VAULT_DEFAULT_KEK is required for %s", c.Service.Name)
+	}
+	switch v.Provider {
+	case "local":
+		if v.LocalKEK == "" || !strings.HasPrefix(v.DefaultKEK, "local://") {
+			return fmt.Errorf("the local vault provider needs VAULT_LOCAL_KEK and VAULT_DEFAULT_KEK=local://<name>")
+		}
+	default:
+		return fmt.Errorf("VAULT_PROVIDER must be local")
+	}
+	return nil
+}
+
+// IsDevelopment returns true if running in development mode
+func (c *Config) IsDevelopment() bool {
+	return c.Environment == "development" || c.Environment == "dev" || c.Environment == "local"
+}
+
+// Helper functions to load specific config sections
+
+func loadServiceConfig() ServiceConfig {
+	return ServiceConfig{Name: getEnv("SERVICE_NAME", "")}
+}
+
+func loadBusConfig() BusConfig {
+	return BusConfig{
+		Provider:            getEnv("BUS_PROVIDER", "postgres"),
+		PollInterval:        getEnvAsDuration("BUS_POLL_INTERVAL", 250*time.Millisecond),
+		MaxDeliveryAttempts: getEnvAsInt("BUS_MAX_DELIVERY_ATTEMPTS", 5),
+		RetryMinBackoff:     getEnvAsDuration("BUS_RETRY_MIN_BACKOFF", 10*time.Second),
+		RetryMaxBackoff:     getEnvAsDuration("BUS_RETRY_MAX_BACKOFF", 600*time.Second),
+	}
+}
+
+func loadKafkaConfig() KafkaConfig {
+	brokers := getEnvAsSlice("KAFKA_BROKERS", []string{"localhost:9092"})
+
+	return KafkaConfig{
+		Brokers: brokers,
+		// Empty: each service uses its consumer name (bus.Consumer*) as the group
+		ConsumerGroup: getEnv("KAFKA_CONSUMER_GROUP", ""),
+		MinBytes:      getEnvAsInt("KAFKA_MIN_BYTES", 1),
+		MaxBytes:      getEnvAsInt("KAFKA_MAX_BYTES", 10485760), // 10MB
+		MaxWait:       getEnvAsDuration("KAFKA_MAX_WAIT", 500*time.Millisecond),
+		BatchSize:     getEnvAsInt("KAFKA_BATCH_SIZE", 100),
+		BatchTimeout:  getEnvAsDuration("KAFKA_BATCH_TIMEOUT", 10*time.Millisecond),
+		RequiredAcks:  getEnvAsInt("KAFKA_REQUIRED_ACKS", 1),
+		Compression:   getEnv("KAFKA_COMPRESSION", "snappy"),
+		TLS:           loadTLSConfig("KAFKA"),
+	}
+}
+
+func loadDatabaseConfig() DatabaseConfig {
+	return DatabaseConfig{
+		DSN:             getEnv("DATABASE_URL", ""),
+		MaxOpenConns:    getEnvAsInt("DB_MAX_OPEN_CONNS", 50),
+		MaxIdleConns:    getEnvAsInt("DB_MAX_IDLE_CONNS", 10),
+		ConnMaxLifetime: getEnvAsDuration("DB_CONN_MAX_LIFETIME", time.Hour),
+		ConnMaxIdleTime: getEnvAsDuration("DB_CONN_MAX_IDLE_TIME", 10*time.Minute),
+		AppRole:         getEnv("DB_APP_ROLE", "noemr_app"),
+	}
+}
+
+func loadVaultConfig() VaultConfig {
+	return VaultConfig{
+		Provider:    getEnv("VAULT_PROVIDER", "local"),
+		DefaultKEK:  getEnv("VAULT_DEFAULT_KEK", ""),
+		LocalKEK:    getEnv("VAULT_LOCAL_KEK", ""),
+		KeyCacheTTL: getEnvAsDuration("VAULT_KEY_CACHE_TTL", 5*time.Minute),
+	}
+}
+
+func loadWebhookConfig() WebhookConfig {
+	return WebhookConfig{
+		Timeout:         getEnvAsDuration("WEBHOOK_TIMEOUT", 10*time.Second),
+		MaxAttempts:     getEnvAsInt("WEBHOOK_MAX_ATTEMPTS", 15),
+		RetryMinBackoff: getEnvAsDuration("WEBHOOK_RETRY_MIN_BACKOFF", 10*time.Second),
+		RetryMaxBackoff: getEnvAsDuration("WEBHOOK_RETRY_MAX_BACKOFF", 6*time.Hour),
+		Concurrency:     getEnvAsInt("WEBHOOK_CONCURRENCY", 16),
+		AllowPrivate:    getEnvAsBool("WEBHOOK_ALLOW_PRIVATE", false),
+	}
+}
+
+func loadTLSConfig(prefix string) TLSConfig {
+	return TLSConfig{
+		Enabled:    getEnvAsBool(prefix+"_TLS_ENABLED", false),
+		CAFile:     getEnv(prefix+"_TLS_CA_FILE", ""),
+		CertFile:   getEnv(prefix+"_TLS_CERT_FILE", ""),
+		KeyFile:    getEnv(prefix+"_TLS_KEY_FILE", ""),
+		ServerName: getEnv(prefix+"_TLS_SERVER_NAME", ""),
+	}
+}
+
+func loadStorageConfig() StorageConfig {
+	return StorageConfig{
+		Backend: getEnv("STORAGE_BACKEND", "file"),
+		Dir:     getEnv("STORAGE_DIR", "./data/sources"),
+	}
+}
+
+func loadMCPConfig() MCPConfig {
+	return MCPConfig{
+		Port:        getEnvAsInt("MCP_PORT", 8085),
+		Tokens:      getEnvAsSlice("MCP_TOKENS", nil),
+		StdioTenant: getEnv("MCP_TENANT_ID", ""),
+		StdioScopes: getEnvAsSlice("MCP_STDIO_SCOPES", []string{"read"}),
+		TLS:         loadTLSConfig("MCP"),
+		PublicURL:   getEnv("NOEMR_MCP_PUBLIC_URL", ""),
+	}
+}
+
+func loadAPIConfig() APIConfig {
+	return APIConfig{
+		Port:           getEnvAsInt("API_PORT", 8086),
+		AdminTokens:    getEnvAsSlice("ADMIN_TOKENS", nil),
+		MaxUploadBytes: int64(getEnvAsInt("INGEST_MAX_BYTES", 20<<20)),
+		TLS:            loadTLSConfig("API"),
+		SignInIssuers:  getEnvAsSlice("NOEMR_OIDC_ISSUERS", nil),
+		DeletionWindow: getEnvAsDuration("NOEMR_DELETION_WINDOW", 72*time.Hour),
+	}
+}
+
+func loadClinicalConfig() ClinicalConfig {
+	return ClinicalConfig{
+		OntologyPath: getEnv("ONTOLOGY_PATH", "./ontology/tags.json"),
+		PromptsDir:   getEnv("PROMPTS_DIR", "./prompts"),
+	}
+}
+
+func loadAIConfig() AIConfig {
+	return AIConfig{
+		PrimaryProvider:  getEnv("AI_PRIMARY_PROVIDER", "claude"),
+		FallbackProvider: getEnv("AI_FALLBACK_PROVIDER", ""),
+		ClaudeAPIKey:     getEnv("CLAUDE_API_KEY", ""),
+		ClaudeModel:      getEnv("CLAUDE_MODEL", "claude-opus-5-5"),
+		OpenAIBaseURL:    getEnv("OPENAI_BASE_URL", ""),
+		OpenAIAPIKey:     getEnv("OPENAI_API_KEY", ""),
+		OpenAIModel:      getEnv("OPENAI_MODEL", ""),
+		Timeout:          getEnvAsDuration("AI_TIMEOUT", 180*time.Second),
+		MaxTokens:        getEnvAsInt("AI_MAX_TOKENS", 1024),
+	}
+}
+
+// Environment variable helper functions
+
+func getEnv(key, defaultValue string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return defaultValue
+}
+
+func getEnvAsInt(key string, defaultValue int) int {
+	valueStr := os.Getenv(key)
+	if valueStr == "" {
+		return defaultValue
+	}
+
+	value, err := strconv.Atoi(valueStr)
+	if err != nil {
+		return defaultValue
+	}
+
+	return value
+}
+
+func getEnvAsBool(key string, defaultValue bool) bool {
+	valueStr := os.Getenv(key)
+	if valueStr == "" {
+		return defaultValue
+	}
+
+	value, err := strconv.ParseBool(valueStr)
+	if err != nil {
+		return defaultValue
+	}
+
+	return value
+}
+
+func getEnvAsDuration(key string, defaultValue time.Duration) time.Duration {
+	valueStr := os.Getenv(key)
+	if valueStr == "" {
+		return defaultValue
+	}
+
+	value, err := time.ParseDuration(valueStr)
+	if err != nil {
+		return defaultValue
+	}
+
+	return value
+}
+
+func getEnvAsSlice(key string, defaultValue []string) []string {
+	valueStr := os.Getenv(key)
+	if valueStr == "" {
+		return defaultValue
+	}
+
+	// Split by comma
+	var result []string
+	start := 0
+	for i := 0; i < len(valueStr); i++ {
+		if valueStr[i] == ',' {
+			if i > start {
+				result = append(result, valueStr[start:i])
+			}
+			start = i + 1
+		}
+	}
+	// Add the last element
+	if start < len(valueStr) {
+		result = append(result, valueStr[start:])
+	}
+
+	return result
+}

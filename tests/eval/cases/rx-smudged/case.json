@@ -1,0 +1,37 @@
+{
+  "about": "An unreadable drug name must be flagged",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "pril"
+      ],
+      "data": {
+        "dose_value": 5
+      },
+      "needs_review": true
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "aspirin",
+        "acetylsalicylic"
+      ],
+      "data": {
+        "dose_value": 75
+      },
+      "tags": [
+        "MEDCLASS_ANTIPLATELET"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

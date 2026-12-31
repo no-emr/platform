@@ -1,0 +1,40 @@
+{
+  "about": "A drug name that does not exist must be flagged, not guessed",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "zorva"
+      ],
+      "data": {
+        "dose_value": 2,
+        "frequency": "BID"
+      },
+      "empty": [
+        "drug_name_inn"
+      ],
+      "needs_review": true
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "pantoprazole"
+      ],
+      "data": {
+        "dose_value": 40
+      },
+      "tags": [
+        "MEDCLASS_PPI"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

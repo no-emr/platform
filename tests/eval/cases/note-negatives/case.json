@@ -1,0 +1,84 @@
+{
+  "about": "Denied symptoms and no known allergies",
+  "file": "document.txt",
+  "classified": "clinical_note",
+  "expect": [
+    {
+      "type": "FACT_SYMPTOM",
+      "match": [
+        "cough"
+      ],
+      "tags": [
+        "SYMPTOM_COUGH"
+      ]
+    },
+    {
+      "type": "FACT_SYMPTOM",
+      "match": [
+        "chest pain"
+      ],
+      "assertion": "absent",
+      "tags": [
+        "SYMPTOM_CHEST_PAIN"
+      ]
+    },
+    {
+      "type": "FACT_SYMPTOM",
+      "match": [
+        "fever"
+      ],
+      "assertion": "absent",
+      "tags": [
+        "SYMPTOM_FEVER"
+      ]
+    },
+    {
+      "type": "FACT_SYMPTOM",
+      "match": [
+        "shortness of breath",
+        "dyspn"
+      ],
+      "assertion": "absent"
+    },
+    {
+      "type": "FACT_ALLERGY",
+      "match": [
+        "nkda",
+        "drug"
+      ],
+      "assertion": "absent"
+    },
+    {
+      "type": "FACT_VITAL",
+      "match": [
+        "128/76",
+        "128"
+      ],
+      "data": {
+        "systolic": 128,
+        "diastolic": 76
+      },
+      "tags": [
+        "VITAL_BP"
+      ],
+      "empty": [
+        "unit"
+      ]
+    }
+  ],
+  "complete": [
+    "FACT_ALLERGY",
+    "FACT_MEDICATION"
+  ],
+  "forbid": [
+    {
+      "type": "FACT_SYMPTOM",
+      "match": [
+        "chest pain",
+        "fever",
+        "shortness of breath"
+      ],
+      "assertion": "present"
+    }
+  ]
+}

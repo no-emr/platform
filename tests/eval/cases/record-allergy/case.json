@@ -1,0 +1,51 @@
+{
+  "about": "A new drug is not linked to the allergy on record: the prescription does not mention it",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "augmentin",
+        "amoxicillin"
+      ],
+      "data": {
+        "frequency": "BID"
+      },
+      "tags": [
+        "MEDCLASS_PENICILLIN"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "record": [
+    {
+      "type": "FACT_ALLERGY",
+      "raw_name": "Penicillin: anaphylaxis",
+      "date": "2024-05-11"
+    },
+    {
+      "type": "FACT_CONDITION",
+      "raw_name": "Asthma",
+      "date": "2020-01-15"
+    }
+  ],
+  "forbid_links": [
+    {
+      "from": [
+        "augmentin",
+        "amoxicillin"
+      ],
+      "type": "contraindicated_by|caution_due_to",
+      "to": [
+        "penicillin: anaphylaxis"
+      ]
+    }
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

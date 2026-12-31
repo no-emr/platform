@@ -1,0 +1,57 @@
+{
+  "about": "Current pregnancy must be recorded as a condition",
+  "file": "document.txt",
+  "classified": "clinical_note",
+  "expect": [
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "pregnan"
+      ],
+      "status": "active",
+      "tags": [
+        "COND_PREGNANCY"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "ferrous",
+        "iron"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 200,
+        "frequency": "QD"
+      },
+      "tags": [
+        "MEDCLASS_IRON"
+      ]
+    },
+    {
+      "type": "FACT_VITAL",
+      "match": [
+        "110/70",
+        "110"
+      ],
+      "data": {
+        "systolic": 110,
+        "diastolic": 70
+      },
+      "empty": [
+        "unit"
+      ]
+    }
+  ],
+  "forbid": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "labetalol",
+        "metformin"
+      ],
+      "assertion": "present",
+      "status": "active"
+    }
+  ]
+}

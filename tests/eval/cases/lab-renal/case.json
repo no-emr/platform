@@ -1,0 +1,66 @@
+{
+  "about": "Kidney function in mg/dL",
+  "file": "document.pdf",
+  "classified": "lab_pdf",
+  "expect": [
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "creatinine"
+      ],
+      "data": {
+        "value": 2.1,
+        "unit": "mg/dL"
+      },
+      "tags": [
+        "LAB_RENAL_FUNCTION"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "egfr",
+        "glomerular"
+      ],
+      "data": {
+        "value": 35
+      },
+      "tags": [
+        "LAB_RENAL_FUNCTION"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "urea"
+      ],
+      "data": {
+        "value": 62,
+        "unit": "mg/dL"
+      },
+      "tags": [
+        "LAB_RENAL_FUNCTION"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "potassium"
+      ],
+      "data": {
+        "value": 5.9,
+        "unit": "mmol/L"
+      },
+      "tags": [
+        "LAB_ELECTROLYTES"
+      ],
+      "needs_review": false
+    }
+  ],
+  "forbid_text": [
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_LAB"
+  ]
+}

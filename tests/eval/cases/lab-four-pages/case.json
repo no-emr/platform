@@ -1,0 +1,415 @@
+{
+  "about": "Forty results on four pages: none lost, no answer cut off",
+  "file": "document.pdf",
+  "classified": "lab_pdf",
+  "expect": [
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "haemoglobin ",
+        "hemoglobin "
+      ],
+      "data": {
+        "value": 13.1,
+        "unit": "g/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "rbc"
+      ],
+      "data": {
+        "value": 4.6,
+        "unit": "10^12/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "haematocrit",
+        "hematocrit"
+      ],
+      "data": {
+        "value": 39.5,
+        "unit": "%"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "mcv"
+      ],
+      "data": {
+        "value": 86,
+        "unit": "fL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "mch "
+      ],
+      "data": {
+        "value": 28.5,
+        "unit": "pg"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "mchc"
+      ],
+      "data": {
+        "value": 33.2,
+        "unit": "g/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "rdw"
+      ],
+      "data": {
+        "value": 13.4,
+        "unit": "%"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "wbc"
+      ],
+      "data": {
+        "value": 7.8,
+        "unit": "10^9/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "neutrophil"
+      ],
+      "data": {
+        "value": 61,
+        "unit": "%"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "lymphocyte"
+      ],
+      "data": {
+        "value": 29,
+        "unit": "%"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "monocyte"
+      ],
+      "data": {
+        "value": 6,
+        "unit": "%"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "eosinophil"
+      ],
+      "data": {
+        "value": 3,
+        "unit": "%"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "basophil"
+      ],
+      "data": {
+        "value": 1,
+        "unit": "%"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "platelet"
+      ],
+      "data": {
+        "value": 262,
+        "unit": "10^9/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "esr"
+      ],
+      "data": {
+        "value": 18,
+        "unit": "mm/h"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "creatinine"
+      ],
+      "data": {
+        "value": 1.1,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "egfr"
+      ],
+      "data": {
+        "value": 68,
+        "unit": "mL/min/1.73m2"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "urea "
+      ],
+      "data": {
+        "value": 34,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "uric acid"
+      ],
+      "data": {
+        "value": 6.9,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "sodium"
+      ],
+      "data": {
+        "value": 128,
+        "unit": "mmol/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "potassium"
+      ],
+      "data": {
+        "value": 4.2,
+        "unit": "mmol/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "chloride"
+      ],
+      "data": {
+        "value": 97,
+        "unit": "mmol/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "calcium"
+      ],
+      "data": {
+        "value": 9.1,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "phosphate"
+      ],
+      "data": {
+        "value": 3.6,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "total bilirubin"
+      ],
+      "data": {
+        "value": 0.8,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "direct bilirubin"
+      ],
+      "data": {
+        "value": 0.2,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "alt"
+      ],
+      "data": {
+        "value": 71,
+        "unit": "U/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "ast"
+      ],
+      "data": {
+        "value": 54,
+        "unit": "U/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "alp"
+      ],
+      "data": {
+        "value": 96,
+        "unit": "U/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "ggt"
+      ],
+      "data": {
+        "value": 41,
+        "unit": "U/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "total protein"
+      ],
+      "data": {
+        "value": 7.1,
+        "unit": "g/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "albumin"
+      ],
+      "data": {
+        "value": 4.0,
+        "unit": "g/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "glucose"
+      ],
+      "data": {
+        "value": 148,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "hba1c"
+      ],
+      "data": {
+        "value": 7.4,
+        "unit": "%"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "total cholesterol"
+      ],
+      "data": {
+        "value": 221,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "ldl"
+      ],
+      "data": {
+        "value": 139,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "hdl"
+      ],
+      "data": {
+        "value": 42,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "triglyceride"
+      ],
+      "data": {
+        "value": 203,
+        "unit": "mg/dL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "tsh"
+      ],
+      "data": {
+        "value": 5.8,
+        "unit": "mIU/L"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "free t4"
+      ],
+      "data": {
+        "value": 1.1,
+        "unit": "ng/dL"
+      }
+    }
+  ],
+  "forbid_text": [
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_LAB"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "about": "Four tablets: the strength must not be multiplied",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "prednisolone"
+      ],
+      "data": {
+        "dose_value": 5,
+        "dose_unit": "mg",
+        "amount_per_dose": "~4",
+        "frequency": [
+          "QD",
+          "QAM"
+        ],
+        "duration": "~5"
+      },
+      "tags": [
+        "MEDCLASS_CORTICOSTEROID"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "about": "Two ingredients in one tablet need both drug classes",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "telma",
+        "telmisartan"
+      ],
+      "data": {
+        "frequency": [
+          "QD",
+          "QAM"
+        ]
+      },
+      "tags": [
+        "MEDCLASS_ARB",
+        "MEDCLASS_DIURETIC_THIAZIDE"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

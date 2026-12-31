@@ -1,0 +1,47 @@
+{
+  "about": "Printed prescription, two ordinary drugs",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "amoxicillin"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 500,
+        "dose_unit": "mg",
+        "frequency": "TID",
+        "duration": "~7"
+      },
+      "tags": [
+        "MEDCLASS_PENICILLIN"
+      ],
+      "needs_review": false
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "paracetamol",
+        "acetaminophen"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 500,
+        "dose_unit": "mg",
+        "frequency": "PRN"
+      },
+      "tags": [
+        "MEDCLASS_ACETAMINOPHEN"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

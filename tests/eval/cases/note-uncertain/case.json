@@ -1,0 +1,47 @@
+{
+  "about": "Suspected diagnoses are not confirmed ones",
+  "file": "document.txt",
+  "classified": "clinical_note",
+  "expect": [
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "pneumonia"
+      ],
+      "assertion": "possible",
+      "tags": [
+        "COND_PNEUMONIA"
+      ]
+    },
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "pulmonary embolism"
+      ],
+      "assertion": "possible"
+    },
+    {
+      "type": "FACT_VITAL",
+      "match": [
+        "spo2",
+        "93"
+      ],
+      "data": {
+        "value": 93
+      },
+      "tags": [
+        "VITAL_O2_SAT"
+      ]
+    }
+  ],
+  "forbid": [
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "pneumonia",
+        "embolism"
+      ],
+      "assertion": "present"
+    }
+  ]
+}

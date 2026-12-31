@@ -1,0 +1,7 @@
+GREEN BASKET GROCERIES
+2026-03-02 17:42
+Rice 5 kg        410.00
+Milk 1 L x 2     120.00
+Peanut butter    199.00
+Orange juice      95.00
+TOTAL            824.00

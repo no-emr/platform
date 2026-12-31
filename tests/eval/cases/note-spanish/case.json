@@ -1,0 +1,62 @@
+{
+  "about": "Spanish note: original wording kept, polarity understood",
+  "file": "document.txt",
+  "classified": "clinical_note",
+  "expect": [
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "hipertensi"
+      ],
+      "tags": [
+        "COND_HYPERTENSION"
+      ]
+    },
+    {
+      "type": "FACT_SYMPTOM",
+      "match": [
+        "dolor tor"
+      ],
+      "assertion": "absent",
+      "tags": [
+        "SYMPTOM_CHEST_PAIN"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "losart"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 50,
+        "dose_unit": "mg",
+        "frequency": "QD"
+      },
+      "tags": [
+        "MEDCLASS_ARB"
+      ]
+    },
+    {
+      "type": "FACT_ALLERGY",
+      "match": [
+        "penicilin"
+      ],
+      "data": {
+        "reaction": [
+          "~roncha",
+          "~hives",
+          "~urticaria",
+          "~wheal"
+        ]
+      },
+      "tags": [
+        "MEDCLASS_PENICILLIN"
+      ]
+    }
+  ],
+  "complete": [
+    "FACT_MEDICATION",
+    "FACT_ALLERGY"
+  ]
+}

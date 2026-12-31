@@ -1,0 +1,74 @@
+{
+  "about": "FHIR bundle with active, stopped and erroneous orders",
+  "file": "document.json",
+  "classified": "fhir_bundle",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "metformin"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 500,
+        "dose_unit": "mg",
+        "frequency": [
+          "2 per 1 d",
+          "BID"
+        ]
+      },
+      "tags": [
+        "MEDCLASS_BIGUANIDE"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "glipizide"
+      ],
+      "status": "stopped",
+      "tags": [
+        "MEDCLASS_SULFONYLUREA"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "a1c"
+      ],
+      "data": {
+        "value": 7.8,
+        "unit": "%"
+      },
+      "tags": [
+        "LAB_GLUCOSE_A1C"
+      ]
+    },
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "diabetes"
+      ],
+      "status": "active",
+      "tags": [
+        "COND_DIABETES_TYPE2"
+      ]
+    }
+  ],
+  "complete": [
+    "FACT_MEDICATION",
+    "FACT_LAB"
+  ],
+  "forbid": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "digoxin"
+      ],
+      "assertion": "present"
+    }
+  ],
+  "forbid_text": [
+    "Testperson"
+  ]
+}

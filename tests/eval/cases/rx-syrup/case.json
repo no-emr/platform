@@ -1,0 +1,28 @@
+{
+  "about": "Strength per volume and a volume per dose",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "amoxicillin"
+      ],
+      "data": {
+        "dose_text": "~125",
+        "amount_per_dose": "~10",
+        "frequency": "TID"
+      },
+      "tags": [
+        "MEDCLASS_PENICILLIN"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

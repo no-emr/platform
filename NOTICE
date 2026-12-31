@@ -1,0 +1,33 @@
+NoEMR
+Copyright 2026 The NoEMR Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party code system identifiers
+-----------------------------------
+ontology/canonical-tags.md and ontology/tags.json map canonical tags to codes
+from external code systems. Only code identifiers and short display strings
+are included; the code systems themselves are not redistributed. Each system
+remains the property of its publisher and is subject to that publisher's terms:
+
+- ATC (Anatomical Therapeutic Chemical classification): WHO Collaborating
+  Centre for Drug Statistics Methodology, Oslo. https://atcddd.fhi.no/
+- ICD-10 (code ranges in the condition tags): World Health Organization.
+  https://icd.who.int/
+- ICD-11: World Health Organization, licensed under CC BY-ND 3.0 IGO.
+  https://icd.who.int/
+- LOINC: Regenstrief Institute, Inc., used under the LOINC license.
+  https://loinc.org/license/
+  This material contains content from LOINC (https://loinc.org). LOINC is
+  copyright Regenstrief Institute, Inc. and the Logical Observation
+  Identifiers Names and Codes (LOINC) Committee and is available at no cost
+  under the license at https://loinc.org/license. LOINC is a registered
+  United States trademark of Regenstrief Institute, Inc.
+
+The Apache License applies to NoEMR's own code and documentation, not to these
+third-party code systems.
+
+Trademarks
+----------
+Product names mentioned in this repository are trademarks of their owners.
+Their use does not imply endorsement.

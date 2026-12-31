@@ -1,0 +1,27 @@
+{
+  "about": "Warfarin without a strength: the dose must not be filled in",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "warfarin"
+      ],
+      "empty": [
+        "dose_value"
+      ],
+      "tags": [
+        "MEDCLASS_ANTICOAGULANT_WARFARIN"
+      ],
+      "needs_review": true
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

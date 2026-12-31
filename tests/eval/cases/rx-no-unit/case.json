@@ -1,0 +1,42 @@
+{
+  "about": "Strengths without a unit: the unit must not be guessed",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "pan",
+        "pantoprazole"
+      ],
+      "data": {
+        "dose_value": 40
+      },
+      "empty": [
+        "dose_unit"
+      ],
+      "tags": [
+        "MEDCLASS_PPI"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "thyroxine"
+      ],
+      "data": {
+        "dose_value": 50
+      },
+      "empty": [
+        "dose_unit"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

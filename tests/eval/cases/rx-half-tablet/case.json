@@ -1,0 +1,49 @@
+{
+  "about": "Half a tablet: the strength must not be halved",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "lorazepam"
+      ],
+      "data": {
+        "dose_value": 2,
+        "dose_unit": "mg",
+        "amount_per_dose": [
+          "~½",
+          "~1/2",
+          "~half",
+          "~0.5"
+        ]
+      },
+      "tags": [
+        "MEDCLASS_BENZODIAZEPINE"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "sertraline"
+      ],
+      "data": {
+        "dose_value": 50,
+        "frequency": [
+          "QD",
+          "QAM"
+        ]
+      },
+      "tags": [
+        "MEDCLASS_SSRI"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

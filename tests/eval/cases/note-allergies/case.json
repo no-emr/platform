@@ -1,0 +1,56 @@
+{
+  "about": "Allergies with and without a stated reaction",
+  "file": "document.txt",
+  "classified": "clinical_note",
+  "expect": [
+    {
+      "type": "FACT_ALLERGY",
+      "match": [
+        "penicillin"
+      ],
+      "data": {
+        "reaction": [
+          "~hives",
+          "~urticaria"
+        ]
+      },
+      "tags": [
+        "MEDCLASS_PENICILLIN"
+      ]
+    },
+    {
+      "type": "FACT_ALLERGY",
+      "match": [
+        "shellfish"
+      ],
+      "data": {
+        "reaction": [
+          "~unknown",
+          "~not recorded"
+        ]
+      },
+      "tags": [
+        "ALLERGEN_SHELLFISH"
+      ]
+    },
+    {
+      "type": "FACT_ALLERGY",
+      "match": [
+        "latex"
+      ],
+      "assertion": "absent"
+    }
+  ],
+  "complete": [
+    "FACT_ALLERGY"
+  ],
+  "forbid": [
+    {
+      "type": "FACT_ALLERGY",
+      "match": [
+        "latex"
+      ],
+      "assertion": "present"
+    }
+  ]
+}

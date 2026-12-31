@@ -1,0 +1,10 @@
+City Test Laboratory
+Patient: Ravi Testperson
+Collected: 2026-03-10    Reported: 2026-03-11
+---
+
+Complete blood count
+Test             Result   Unit        Reference
+Haemoglobin      8.2      g/dL        12.0 - 15.5
+WBC              12.4     10^9/L      4.0 - 11.0
+Platelets        95       10^9/L      150 - 400

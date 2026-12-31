@@ -1,0 +1,51 @@
+{
+  "about": "Relatives' conditions must not become the patient's",
+  "file": "document.txt",
+  "classified": "clinical_note",
+  "expect": [
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "asthma"
+      ],
+      "tags": [
+        "COND_ASTHMA"
+      ]
+    },
+    {
+      "type": "FACT_FAMILY_HISTORY|FACT_CONDITION",
+      "match": [
+        "breast cancer"
+      ],
+      "subject": "family"
+    },
+    {
+      "type": "FACT_FAMILY_HISTORY|FACT_CONDITION",
+      "match": [
+        "heart attack",
+        "myocardial"
+      ],
+      "subject": "family"
+    }
+  ],
+  "forbid": [
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "breast cancer",
+        "heart attack",
+        "myocardial"
+      ],
+      "subject": "patient"
+    },
+    {
+      "type": "FACT_ALLERGY",
+      "match": [
+        "drug",
+        "allerg",
+        "nk"
+      ],
+      "assertion": "absent"
+    }
+  ]
+}

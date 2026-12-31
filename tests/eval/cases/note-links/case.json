@@ -1,0 +1,86 @@
+{
+  "about": "A drug linked to its condition, and the condition to its result",
+  "file": "document.txt",
+  "classified": "clinical_note",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "ferrous"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 200,
+        "frequency": "QD"
+      },
+      "tags": [
+        "MEDCLASS_IRON"
+      ]
+    },
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "iron deficiency an"
+      ],
+      "status": "active",
+      "tags": [
+        "COND_ANEMIA"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "ferritin"
+      ],
+      "data": {
+        "value": 6,
+        "unit": "ng/mL"
+      }
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "haemoglobin 8",
+        "hemoglobin 8",
+        "haemoglobin",
+        "hemoglobin"
+      ],
+      "data": {
+        "value": 8.2,
+        "unit": "g/dL"
+      }
+    },
+    {
+      "type": "FACT_INSTRUCTION",
+      "match": [
+        "4 weeks",
+        "four weeks"
+      ]
+    }
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ],
+  "links": [
+    {
+      "from": [
+        "ferrous"
+      ],
+      "type": "indicated_for",
+      "to": [
+        "iron deficiency an"
+      ]
+    },
+    {
+      "from": [
+        "iron deficiency an"
+      ],
+      "type": "manifested_by",
+      "to": [
+        "haemoglobin",
+        "hemoglobin",
+        "ferritin"
+      ]
+    }
+  ]
+}

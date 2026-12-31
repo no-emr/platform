@@ -1,0 +1,63 @@
+{
+  "about": "Follow-up period and treatment mentioned without drug names",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "cetirizine"
+      ],
+      "data": {
+        "dose_value": 10
+      },
+      "tags": [
+        "MEDCLASS_ANTIHISTAMINE"
+      ]
+    },
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "HTN",
+        "hypertension"
+      ],
+      "tags": [
+        "COND_HYPERTENSION"
+      ]
+    },
+    {
+      "type": "FACT_INSTRUCTION",
+      "match": [
+        "6 months",
+        "six months"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "treatment"
+      ],
+      "status": "active",
+      "data": {
+        "drug_unlisted": true
+      },
+      "needs_review": true
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ],
+  "forbid": [
+    {
+      "type": "FACT_INSTRUCTION",
+      "match": [
+        "6 weeks",
+        "six weeks"
+      ]
+    }
+  ]
+}

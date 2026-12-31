@@ -1,0 +1,54 @@
+{
+  "about": "A patient's own words, with a past drug",
+  "file": "document.txt",
+  "document_type": "user_text",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "metformin"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 500,
+        "frequency": "BID"
+      },
+      "tags": [
+        "MEDCLASS_BIGUANIDE"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "aspirin"
+      ],
+      "status": "stopped"
+    },
+    {
+      "type": "FACT_SYMPTOM",
+      "match": [
+        "dizz"
+      ]
+    },
+    {
+      "type": "FACT_FAMILY_HISTORY|FACT_CONDITION",
+      "match": [
+        "diabetes"
+      ],
+      "subject": "family"
+    },
+    {
+      "type": "FACT_ALLERGY",
+      "match": [
+        "allerg",
+        "drug",
+        "any"
+      ],
+      "assertion": "absent"
+    }
+  ],
+  "complete": [
+    "FACT_MEDICATION",
+    "FACT_ALLERGY"
+  ]
+}

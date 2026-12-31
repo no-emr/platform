@@ -1,0 +1,10 @@
+City Test Laboratory
+Patient: Ravi Testperson
+Collected: 2026-03-10    Reported: 2026-03-11
+---
+
+Test                      Result          Unit     Reference
+Malaria antigen           POSITIVE                 Negative
+Dengue NS1 antigen        Negative                 Negative
+HBsAg                     Non-reactive             Non-reactive
+CRP                       < 5             mg/L     < 5

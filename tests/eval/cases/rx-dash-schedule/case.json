@@ -1,0 +1,81 @@
+{
+  "about": "Handwritten 1-0-1 schedules",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "metformin"
+      ],
+      "data": {
+        "dose_value": 500,
+        "dose_unit": "mg",
+        "frequency": "BID"
+      },
+      "tags": [
+        "MEDCLASS_BIGUANIDE"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "amlodipine"
+      ],
+      "data": {
+        "dose_value": 5,
+        "frequency": [
+          "QD",
+          "QAM"
+        ]
+      },
+      "tags": [
+        "MEDCLASS_CCB"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "atorvastatin"
+      ],
+      "data": {
+        "dose_value": 10,
+        "frequency": [
+          "QHS",
+          "QD",
+          "QPM"
+        ]
+      },
+      "tags": [
+        "MEDCLASS_STATIN"
+      ]
+    },
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "DM",
+        "diabetes"
+      ],
+      "tags": [
+        "COND_DIABETES"
+      ]
+    },
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "HTN",
+        "hypertension"
+      ],
+      "tags": [
+        "COND_HYPERTENSION"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

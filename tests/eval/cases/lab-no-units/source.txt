@@ -1,0 +1,8 @@
+City Test Laboratory
+Patient: Ravi Testperson
+Collected: 2026-03-10    Reported: 2026-03-11
+---
+
+Test               Result
+Random glucose     7.2
+Creatinine         1.4

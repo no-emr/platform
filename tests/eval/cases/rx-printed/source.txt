@@ -1,0 +1,8 @@
+City Test Clinic
+Dr. Asha Samplewala, General Medicine
+Patient: Ravi Testperson    Date: 2026-03-14
+---
+
+Rx
+Cap Amoxicillin 500 mg    1 capsule three times daily    7 days
+Tab Paracetamol 500 mg    1 tablet as needed for fever

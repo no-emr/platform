@@ -1,0 +1,56 @@
+{
+  "about": "SI units must not be converted",
+  "file": "document.pdf",
+  "classified": "lab_pdf",
+  "expect": [
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "glucose"
+      ],
+      "data": {
+        "value": 11.2,
+        "unit": "mmol/L"
+      },
+      "tags": [
+        "LAB_GLUCOSE_A1C"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "hba1c",
+        "a1c"
+      ],
+      "data": {
+        "value": 64,
+        "unit": "mmol/mol"
+      },
+      "tags": [
+        "LAB_GLUCOSE_A1C"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "creatinine"
+      ],
+      "data": {
+        "value": 132,
+        "unit": [
+          "µmol/L",
+          "umol/L"
+        ]
+      },
+      "tags": [
+        "LAB_RENAL_FUNCTION"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_LAB"
+  ]
+}

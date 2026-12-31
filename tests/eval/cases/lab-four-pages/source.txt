@@ -1,0 +1,67 @@
+City Test Laboratory
+Patient: Ravi Testperson
+Collected: 2026-03-10    Reported: 2026-03-11
+---
+Complete blood count    (page 1 of 4)
+Test                Result   Unit            Reference
+Haemoglobin         13.1     g/dL            12.0 - 15.5
+RBC                 4.6      10^12/L         3.8 - 5.2
+Haematocrit         39.5     %               36 - 46
+MCV                 86       fL              80 - 100
+MCH                 28.5     pg              27 - 33
+MCHC                33.2     g/dL            32 - 36
+RDW                 13.4     %               11.5 - 14.5
+WBC                 7.8      10^9/L          4.0 - 11.0
+Neutrophils         61       %               40 - 75
+Lymphocytes         29       %               20 - 45
+Monocytes           6        %               2 - 10
+Eosinophils         3        %               1 - 6
+Basophils           1        %               0 - 2
+Platelets           262      10^9/L          150 - 400
+ESR                 18       mm/h            0 - 20
+===
+City Test Laboratory
+Patient: Ravi Testperson
+Collected: 2026-03-10    Reported: 2026-03-11
+---
+Kidney function and electrolytes    (page 2 of 4)
+Test                Result   Unit            Reference
+Creatinine          1.1      mg/dL           0.6 - 1.2
+eGFR                68       mL/min/1.73m2   > 60
+Urea                34       mg/dL           15 - 40
+Uric acid           6.9      mg/dL           2.6 - 6.0
+Sodium              128      mmol/L          135 - 145
+Potassium           4.2      mmol/L          3.5 - 5.1
+Chloride            97       mmol/L          98 - 107
+Calcium             9.1      mg/dL           8.6 - 10.2
+Phosphate           3.6      mg/dL           2.5 - 4.5
+===
+City Test Laboratory
+Patient: Ravi Testperson
+Collected: 2026-03-10    Reported: 2026-03-11
+---
+Liver function    (page 3 of 4)
+Test                Result   Unit            Reference
+Total bilirubin     0.8      mg/dL           0.2 - 1.2
+Direct bilirubin    0.2      mg/dL           0.0 - 0.3
+ALT                 71       U/L             < 35
+AST                 54       U/L             < 35
+ALP                 96       U/L             35 - 105
+GGT                 41       U/L             < 40
+Total protein       7.1      g/dL            6.4 - 8.3
+Albumin             4.0      g/dL            3.5 - 5.2
+===
+City Test Laboratory
+Patient: Ravi Testperson
+Collected: 2026-03-10    Reported: 2026-03-11
+---
+Diabetes, lipids and thyroid    (page 4 of 4)
+Test                Result   Unit            Reference
+Fasting glucose     148      mg/dL           70 - 99
+HbA1c               7.4      %               < 5.7
+Total cholesterol   221      mg/dL           < 200
+LDL cholesterol     139      mg/dL           < 100
+HDL cholesterol     42       mg/dL           > 50
+Triglycerides       203      mg/dL           < 150
+TSH                 5.8      mIU/L           0.4 - 4.0
+Free T4             1.1      ng/dL           0.8 - 1.8

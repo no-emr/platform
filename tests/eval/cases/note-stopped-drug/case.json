@@ -1,0 +1,67 @@
+{
+  "about": "One drug stopped, another started",
+  "file": "document.txt",
+  "classified": "clinical_note",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "lisinopril"
+      ],
+      "status": "stopped",
+      "tags": [
+        "MEDCLASS_ACE_INHIBITOR"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "losartan"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 50,
+        "frequency": "QD"
+      },
+      "tags": [
+        "MEDCLASS_ARB"
+      ]
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "hydrochlorothiazide",
+        "hctz"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 12.5
+      },
+      "tags": [
+        "MEDCLASS_DIURETIC_THIAZIDE"
+      ]
+    },
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "hypertension"
+      ],
+      "tags": [
+        "COND_HYPERTENSION"
+      ]
+    }
+  ],
+  "complete": [
+    "FACT_MEDICATION",
+    "FACT_ALLERGY"
+  ],
+  "forbid": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "lisinopril"
+      ],
+      "status": "active"
+    }
+  ]
+}

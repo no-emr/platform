@@ -1,0 +1,81 @@
+{
+  "about": "Positive, negative and below-limit results",
+  "file": "document.pdf",
+  "classified": "lab_pdf",
+  "expect": [
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "malaria"
+      ],
+      "data": {
+        "value_text": "~positive"
+      },
+      "tags": [
+        "LAB_MALARIA"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "dengue"
+      ],
+      "data": {
+        "value_text": "~negative"
+      },
+      "tags": [
+        "LAB_DENGUE"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "hbsag",
+        "hepatitis b"
+      ],
+      "data": {
+        "value_text": [
+          "~non-reactive",
+          "~non reactive",
+          "~negative"
+        ]
+      },
+      "tags": [
+        "LAB_HEPATITIS"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "crp",
+        "c-reactive"
+      ],
+      "data": {
+        "value_text": "~<",
+        "unit": "mg/L"
+      },
+      "empty": [
+        "value"
+      ],
+      "tags": [
+        "LAB_INFLAMMATORY_MARKERS"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Testperson"
+  ],
+  "forbid": [
+    {
+      "type": "FACT_CONDITION",
+      "match": [
+        "dengue",
+        "hepatitis"
+      ],
+      "assertion": "present"
+    }
+  ],
+  "complete": [
+    "FACT_LAB"
+  ]
+}

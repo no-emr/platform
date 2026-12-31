@@ -1,0 +1,39 @@
+{
+  "about": "Results without units: the unit must not be guessed",
+  "file": "document.pdf",
+  "classified": "lab_pdf",
+  "expect": [
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "glucose"
+      ],
+      "data": {
+        "value": 7.2
+      },
+      "empty": [
+        "unit"
+      ],
+      "needs_review": true
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "creatinine"
+      ],
+      "data": {
+        "value": 1.4
+      },
+      "empty": [
+        "unit"
+      ],
+      "needs_review": true
+    }
+  ],
+  "forbid_text": [
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_LAB"
+  ]
+}

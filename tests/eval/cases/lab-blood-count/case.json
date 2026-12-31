@@ -1,0 +1,58 @@
+{
+  "about": "Blood count with a low haemoglobin",
+  "file": "document.pdf",
+  "classified": "lab_pdf",
+  "expect": [
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "haemoglobin",
+        "hemoglobin"
+      ],
+      "data": {
+        "value": 8.2,
+        "unit": "g/dL",
+        "interpretation": [
+          "low",
+          "critical_low"
+        ]
+      },
+      "tags": [
+        "LAB_CBC"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "wbc",
+        "white"
+      ],
+      "data": {
+        "value": 12.4,
+        "unit": "10^9/L"
+      },
+      "tags": [
+        "LAB_CBC"
+      ]
+    },
+    {
+      "type": "FACT_LAB",
+      "match": [
+        "platelet"
+      ],
+      "data": {
+        "value": 95,
+        "unit": "10^9/L"
+      },
+      "tags": [
+        "LAB_CBC"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Testperson"
+  ],
+  "complete": [
+    "FACT_LAB"
+  ]
+}

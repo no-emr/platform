@@ -1,0 +1,4 @@
+New patient visit 2026-02-10
+PMH: asthma since childhood.
+FH: mother had breast cancer at 52. Father had a heart attack at 60.
+Medications: none. Allergies: not asked.

@@ -1,0 +1,286 @@
+# NoEMR - local development
+# PostgreSQL and Kafka by default; the platform services with --profile services,
+# the debugging UIs with --profile ui. Clients run from their own
+# repositories and join platform-network.
+
+services:
+  # ============================================================================
+  # INFRASTRUCTURE SERVICES (Always Running)
+  # ============================================================================
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: platform-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: dev_password
+      POSTGRES_DB: platform
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - platform-network
+
+  # Kafka, optional (profile: kafka). The default bus is the platform's
+  # PostgreSQL database; set BUS_PROVIDER=kafka to use this broker instead.
+  kafka:
+    image: apache/kafka:3.8.1
+    container_name: platform-kafka
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    environment:
+      # KRaft mode (no Zookeeper needed)
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+
+      # Listeners
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+
+      # Cluster settings
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+
+      # Log settings (adjust for local dev)
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+
+      # Auto-create topics
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    networks:
+      - platform-network
+    profiles:
+      - kafka
+
+  # ============================================================================
+  # OPTIONAL MANAGEMENT UIs (profile: ui)
+  # ============================================================================
+
+  # Kafka UI (for debugging)
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: platform-kafka-ui
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      DYNAMIC_CONFIG_ENABLED: 'true'
+    depends_on:
+      - kafka
+    networks:
+      - platform-network
+    profiles:
+      - kafka
+
+  # pgAdmin (for database management)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: platform-pgadmin
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@local.dev
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    networks:
+      - platform-network
+    profiles:
+      - ui
+
+  # ============================================================================
+  # NOEMR PLATFORM (profile: services)
+  # Inputs: documents and facts (API, MCP). Outputs: facts, links, summaries and
+  # extraction.completed events on the "events" topic.
+  # ============================================================================
+
+  # Platform migrations + ontology seed (docker compose --profile services run --rm migrate)
+  migrate:
+    build:
+      context: .
+      dockerfile: cmd/migrate/Dockerfile
+    container_name: noemr-migrate
+    command: ["up"]
+    environment:
+      SERVICE_NAME: migrate
+      ENVIRONMENT: local
+      DATABASE_URL: postgresql://platform:dev_password@postgres:5432/platform?sslmode=disable
+      VAULT_PROVIDER: ${VAULT_PROVIDER:-local}
+      VAULT_DEFAULT_KEK: ${VAULT_DEFAULT_KEK:-local://dev}
+      VAULT_LOCAL_KEK: ${VAULT_LOCAL_KEK:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - platform-network
+    profiles:
+      - services
+
+  # Extraction: processing topic -> facts -> extraction.completed on events
+  processor:
+    build:
+      context: .
+      dockerfile: cmd/processor/Dockerfile
+    container_name: noemr-processor
+    environment:
+      SERVICE_NAME: processor
+      ENVIRONMENT: local
+      DATABASE_URL: postgresql://platform:dev_password@postgres:5432/platform?sslmode=disable
+      VAULT_PROVIDER: ${VAULT_PROVIDER:-local}
+      VAULT_DEFAULT_KEK: ${VAULT_DEFAULT_KEK:-local://dev}
+      VAULT_LOCAL_KEK: ${VAULT_LOCAL_KEK:-}
+      BUS_PROVIDER: ${BUS_PROVIDER:-postgres}
+      KAFKA_BROKERS: kafka:9092
+      AI_PRIMARY_PROVIDER: ${AI_PRIMARY_PROVIDER:-claude}
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
+      AI_FALLBACK_PROVIDER: ${AI_FALLBACK_PROVIDER:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      AI_TIMEOUT: ${AI_TIMEOUT:-60s}
+      AI_MAX_TOKENS: ${AI_MAX_TOKENS:-1024}
+      STORAGE_BACKEND: file
+      STORAGE_DIR: /data/sources
+    volumes:
+      - source-data:/data/sources
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - platform-network
+    profiles:
+      - services
+
+  # Publishes fact-write events, delivers events to webhooks, and erases
+  # records whose deletion window has ended
+  dispatcher:
+    build:
+      context: .
+      dockerfile: cmd/dispatcher/Dockerfile
+    container_name: noemr-dispatcher
+    environment:
+      SERVICE_NAME: dispatcher
+      ENVIRONMENT: local
+      DATABASE_URL: postgresql://platform:dev_password@postgres:5432/platform?sslmode=disable
+      VAULT_PROVIDER: ${VAULT_PROVIDER:-local}
+      VAULT_DEFAULT_KEK: ${VAULT_DEFAULT_KEK:-local://dev}
+      VAULT_LOCAL_KEK: ${VAULT_LOCAL_KEK:-}
+      BUS_PROVIDER: ${BUS_PROVIDER:-postgres}
+      KAFKA_BROKERS: kafka:9092
+      WEBHOOK_ALLOW_PRIVATE: ${WEBHOOK_ALLOW_PRIVATE:-true}
+      NOEMR_DELETION_WINDOW: ${NOEMR_DELETION_WINDOW:-72h}
+      STORAGE_BACKEND: file
+      STORAGE_DIR: /data/sources
+    volumes:
+      - source-data:/data/sources
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - platform-network
+    profiles:
+      - services
+
+  # Platform API: /v1/admin (organizations, keys), /v1 (patients, documents, facts)
+  api:
+    build:
+      context: .
+      dockerfile: cmd/api/Dockerfile
+    container_name: noemr-api
+    ports:
+      - "8086:8086"
+    environment:
+      SERVICE_NAME: api
+      ENVIRONMENT: local
+      API_PORT: 8086
+      ADMIN_TOKENS: ${ADMIN_TOKENS:-}
+      NOEMR_OIDC_ISSUERS: ${NOEMR_OIDC_ISSUERS:-}
+      WEBHOOK_ALLOW_PRIVATE: ${WEBHOOK_ALLOW_PRIVATE:-true}
+      DATABASE_URL: postgresql://platform:dev_password@postgres:5432/platform?sslmode=disable
+      VAULT_PROVIDER: ${VAULT_PROVIDER:-local}
+      VAULT_DEFAULT_KEK: ${VAULT_DEFAULT_KEK:-local://dev}
+      VAULT_LOCAL_KEK: ${VAULT_LOCAL_KEK:-}
+      BUS_PROVIDER: ${BUS_PROVIDER:-postgres}
+      KAFKA_BROKERS: kafka:9092
+      STORAGE_BACKEND: file
+      STORAGE_DIR: /data/sources
+    volumes:
+      - source-data:/data/sources
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - platform-network
+    profiles:
+      - services
+
+  # MCP server (clinical read and write tools over Streamable HTTP)
+  mcp-server:
+    build:
+      context: .
+      dockerfile: cmd/mcp-server/Dockerfile
+    container_name: noemr-mcp-server
+    ports:
+      - "8085:8085"
+    environment:
+      SERVICE_NAME: mcp-server
+      ENVIRONMENT: local
+      DATABASE_URL: postgresql://platform:dev_password@postgres:5432/platform?sslmode=disable
+      VAULT_PROVIDER: ${VAULT_PROVIDER:-local}
+      VAULT_DEFAULT_KEK: ${VAULT_DEFAULT_KEK:-local://dev}
+      VAULT_LOCAL_KEK: ${VAULT_LOCAL_KEK:-}
+      MCP_PORT: 8085
+      MCP_TOKENS: ${MCP_TOKENS:-}
+      NOEMR_OIDC_ISSUERS: ${NOEMR_OIDC_ISSUERS:-}
+      NOEMR_MCP_PUBLIC_URL: ${NOEMR_MCP_PUBLIC_URL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - platform-network
+    profiles:
+      - services
+
+# ============================================================================
+# Networks
+# ============================================================================
+networks:
+  platform-network:
+    driver: bridge
+    name: platform-network
+
+# ============================================================================
+# Volumes (Persistent Data)
+# ============================================================================
+volumes:
+  postgres-data:
+    name: platform-postgres-data
+  pgadmin-data:
+    name: platform-pgadmin-data
+  source-data:
+    name: platform-source-data

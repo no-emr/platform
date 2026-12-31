@@ -1,0 +1,56 @@
+{
+  "about": "A new drug is not linked to the kidney disease on record: the prescription does not mention it",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "ibuprofen"
+      ],
+      "data": {
+        "dose_value": 400,
+        "frequency": "TID"
+      },
+      "tags": [
+        "MEDCLASS_NSAID"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "record": [
+    {
+      "type": "FACT_CONDITION",
+      "raw_name": "CKD stage 4",
+      "date": "2025-11-02"
+    },
+    {
+      "type": "FACT_LAB",
+      "raw_name": "eGFR 28 mL/min/1.73m2",
+      "date": "2026-02-20"
+    },
+    {
+      "type": "FACT_MEDICATION",
+      "raw_name": "Amlodipine 5 mg once daily",
+      "date": "2025-11-02"
+    }
+  ],
+  "forbid_links": [
+    {
+      "from": [
+        "ibuprofen"
+      ],
+      "type": "contraindicated_by|caution_due_to",
+      "to": [
+        "ckd",
+        "egfr"
+      ]
+    }
+  ],
+  "complete": [
+    "FACT_MEDICATION"
+  ]
+}

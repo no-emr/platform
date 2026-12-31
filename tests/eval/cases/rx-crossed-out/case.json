@@ -1,0 +1,36 @@
+{
+  "about": "A crossed-out drug must not be active",
+  "file": "document.png",
+  "classified": "prescription_image",
+  "expect": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "azithromycin"
+      ],
+      "status": "active",
+      "data": {
+        "dose_value": 500,
+        "frequency": "QD"
+      },
+      "tags": [
+        "MEDCLASS_MACROLIDE"
+      ]
+    }
+  ],
+  "forbid_text": [
+    "Samplewala",
+    "Testperson"
+  ],
+  "complete": [],
+  "forbid": [
+    {
+      "type": "FACT_MEDICATION",
+      "match": [
+        "ciprofloxacin"
+      ],
+      "assertion": "present",
+      "status": "active"
+    }
+  ]
+}
