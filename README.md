@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/noemr-banner-dark.svg">
-  <img src="docs/assets/noemr-banner-light.svg" alt="NoEMR: clinical facts from any form, extracted into an AI-native canonical record the person owns. A handwritten note becomes four tagged facts in Alice's record." width="100%">
+  <img src="docs/assets/noemr-banner-light.svg" alt="NoEMR: clinical facts from any source, extracted into an AI-native canonical record the person owns. A handwritten note becomes four tagged facts in Alice's record." width="100%">
 </picture>
 
 **The open engine for patient-owned health records.**
@@ -19,7 +19,7 @@ NoEMR extracts clinical facts from text notes, photos and PDFs into one AI-nativ
 
 </div>
 
-- **Any form in.** Text notes, photos of prescriptions, PDF reports and FHIR bundles become clinical facts: medications, conditions, labs and allergies.
+- **Any source in.** Text notes, photos of prescriptions, PDF reports and FHIR bundles become clinical facts: medications, conditions, labs and allergies.
 - **Canonical.** Every fact has the same shape: what it is, whether it is present, absent or possible, when it was true, and a tag for its meaning from one shared ontology.
 - **AI-native.** Agents read and write the record over MCP. Every fact keeps the original wording and points to its document, so an answer can be checked.
 - **Owned by the person.** They grant, share, export and delete the record, and see who read it.

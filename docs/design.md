@@ -1,6 +1,6 @@
 # NoEMR design
 
-**Clinical facts from any form, in a record the person owns.**
+**Clinical facts from any source, in a record the person owns.**
 Text notes, photos of prescriptions, PDF reports and structured records become clinical facts that keep their source. Any AI can read them; the person decides who else does.
 
 This document is the design of the NoEMR platform: what it does, the rules it keeps, and why. It describes the complete platform, and not every part is in the current release. The README lists what is.
