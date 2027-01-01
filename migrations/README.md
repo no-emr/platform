@@ -24,6 +24,8 @@ Applied migrations are tracked by version and name in `schema_migrations`. `migr
 | `016_shares.sql` | `share`, `share_source`, `share_failure` (wrong passcodes, append-only); a policy showing one share by `app.share_id` before its record is known; `access_log.viewer_name` |
 | `017_intake.sql` | `source_document.sender` and status `held`; `document_hold` and `hold_release` (append-only); `patient.name_enc`; `fact_review` (append-only); `v_effective_facts` leaves out facts whose latest review is `rejected` |
 | `018_bus.sql` | The PostgreSQL message bus: `bus_subscription` (seeded with the platform's routes) and `bus_message`; not tenant tables, and `noemr_app` has no access |
+| `019_link_rationale_encryption.sql` | `fact_link.rationale_enc` (sealed, bound to the link ID); `v_effective_links` carries it; one update allowed to move a clear rationale into it |
+| `020_drop_clear_link_rationale.sql` | Drops `fact_link.rationale`; links are strictly append-only again. Refuses to run until `migrate encrypt-backfill` has sealed every rationale |
 
 ## Running
 

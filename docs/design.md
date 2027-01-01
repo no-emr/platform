@@ -376,7 +376,7 @@ The API is described in OpenAPI. Every route that touches a record names it, as 
 | Facts | `POST` `GET /facts` · `POST /facts/{fact}/corrections` · `POST /facts/{fact}/reviews` |
 | Graph | `GET /facts/{fact}/related` · `POST /links` · `POST /links/{link}/retraction` |
 | Views | `GET /summary` · `GET /timeline` · `GET /visit-summary` |
-| Inbox | `GET /inbox` · `POST /inbox/{item}/accept` · `POST /inbox/{item}/reject` |
+| Inbox | `GET /inbox` · `POST /inbox/{item}/acceptance` (to decline, remove the document) |
 | Grants | `GET` `POST /grants` · `POST /grants/{grant}/revocation` · `POST /claim/invitations` · `POST /claim` · `POST /claim/confirmation` |
 | Shares | `GET` `POST /shares` · `POST /shares/{share}/revocation` |
 | Access log | `GET /access-log` |
@@ -384,7 +384,7 @@ The API is described in OpenAPI. Every route that touches a record names it, as 
 
 Outside a record: `GET /me` returns the signed-in principal, `GET /patients` lists the records the caller can open, `POST /patients` starts one, `POST /imports` restores one from an export, `GET /tags` searches the ontology, and `POST /shares/{share}/open` opens a share link, which carries its own authority.
 
-Uploads and writes accept an `Idempotency-Key`. A mistyped filter is an error, so a caller never receives the wrong part of a record without knowing. Operator routes for organizations, system keys and webhooks are separate, under `/v1/admin`.
+Uploads and fact writes accept an `Idempotency-Key`. A mistyped filter is an error, so a caller never receives the wrong part of a record without knowing. Operator routes for organizations, system keys and webhooks are separate, under `/v1/admin`.
 
 ### 7.2 MCP
 
@@ -408,7 +408,7 @@ Any assistant that speaks the Model Context Protocol can use a record the owner 
 
 The **command line** covers everything a person can do with their record, ownership actions included. Apart from starting the platform, it uses only the public API, so it also shows that the API is complete.
 
-Client libraries exist for **Go, Python and TypeScript**. The Python and TypeScript ones are generated from the OpenAPI file.
+Client libraries are for **Go, Python and TypeScript**. The Python and TypeScript ones are generated from the OpenAPI file.
 
 Changes are announced as events: a document processed, facts recorded or corrected, links changed, an item held, a grant or share created, opened or ended. Events arrive as signed webhooks or from a queue, and carry IDs only. A receiver fetches the content with its own access, so an event never leaks a record. Delivery is at least once, so receivers deduplicate by `event_id`.
 
@@ -462,7 +462,7 @@ Each part that depends on where NoEMR runs is an interface with a tested contrac
 | Queue | PostgreSQL by default, Kafka optional | A managed queue |
 | Document storage | Local disk, S3-compatible storage | Another object store |
 | Key service | Local key, one cloud KMS | Another KMS or an HSM |
-| AI model | Claude API | Another provider or a self-hosted model |
+| AI model | Claude, or any OpenAI-compatible server | A self-hosted model, with Ollama or vLLM |
 
 ### 8.3 Hosting
 

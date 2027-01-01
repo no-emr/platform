@@ -1,6 +1,6 @@
 // Package backfill encrypts platform data stored in plaintext (written
 // without a vault): patient identifiers, extraction payloads, facts' wording
-// and details, and source artifacts.
+// and details, link rationales, and source artifacts.
 // It is idempotent and resumable: every step selects only rows still in
 // plaintext, so a run interrupted by a KMS or network error can be repeated.
 package backfill
@@ -26,6 +26,7 @@ type Report struct {
 	Payloads    int `json:"extraction_payloads"`
 	Artifacts   int `json:"artifacts"`
 	Facts       int `json:"facts"`
+	Links       int `json:"link_rationales"`
 	// MissingArtifacts are sources whose legacy object was not found (left untouched)
 	MissingArtifacts int `json:"missing_artifacts"`
 }
@@ -57,7 +58,7 @@ func RunTenants(ctx context.Context, database db.DB, v *vault.Vault, store stora
 			return report, fmt.Errorf("tenant %s: keys: %w", tenantID, err)
 		}
 		steps := []func(context.Context, db.DB, *vault.Vault, string, *Report) error{
-			identifiers, payloads, facts,
+			identifiers, payloads, facts, links,
 		}
 		for _, step := range steps {
 			if err := step(ctx, database, v, tenantID, report); err != nil {
@@ -205,6 +206,7 @@ func Remaining(ctx context.Context, database db.DB) (map[string]int, error) {
 		"extraction_payloads": `SELECT COUNT(*) FROM extraction_log WHERE raw_output IS NOT NULL OR raw_output_text IS NOT NULL OR summary IS NOT NULL`,
 		"artifacts":           `SELECT COUNT(*) FROM source_document WHERE storage_uri NOT LIKE 'inline:%' AND storage_uri NOT LIKE '%tenants/' || tenant_id::text || '/%'`,
 		"facts":               `SELECT COUNT(*) FROM patient_fact WHERE raw_name_enc IS NULL`,
+		"link_rationales":     `SELECT COUNT(*) FROM fact_link WHERE rationale IS NOT NULL`,
 	}
 	out := map[string]int{}
 	for name, q := range queries {
@@ -267,6 +269,55 @@ func facts(ctx context.Context, database db.DB, v *vault.Vault, tenantID string,
 				return fmt.Errorf("encrypt fact %s: %w", x.id, err)
 			}
 			r.Facts++
+		}
+	}
+}
+
+// links seals the rationale of links written before it was encrypted and
+// clears the plain copy. The link rows stay append-only: the trigger allows
+// this one move and nothing else.
+//
+// It runs between migrations 019 and 020; once 020 has dropped the clear
+// column there is nothing left to convert.
+func links(ctx context.Context, database db.DB, v *vault.Vault, tenantID string, r *Report) error {
+	var clear bool
+	if err := database.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'fact_link' AND column_name = 'rationale')`).Scan(&clear); err != nil {
+		return fmt.Errorf("check link columns: %w", err)
+	}
+	if !clear {
+		return nil
+	}
+	for {
+		rows, err := database.Query(ctx, `SELECT link_id::text, rationale FROM fact_link
+			WHERE tenant_id::text = $1 AND rationale IS NOT NULL ORDER BY link_id LIMIT 500`, tenantID)
+		if err != nil {
+			return fmt.Errorf("list links: %w", err)
+		}
+		type row struct{ id, rationale string }
+		var batch []row
+		for rows.Next() {
+			var x row
+			if err := rows.Scan(&x.id, &x.rationale); err != nil {
+				rows.Close()
+				return err
+			}
+			batch = append(batch, x)
+		}
+		rows.Close()
+		if len(batch) == 0 {
+			return nil
+		}
+		for _, x := range batch {
+			enc, err := v.Seal(ctx, tenantID, vault.PurposeFact, clinical.RationaleRecord(x.id), []byte(x.rationale))
+			if err != nil {
+				return fmt.Errorf("link %s: %w", x.id, err)
+			}
+			if _, err := database.Exec(ctx, `UPDATE fact_link SET rationale = NULL, rationale_enc = $2
+				WHERE link_id::text = $1 AND rationale IS NOT NULL`, x.id, enc); err != nil {
+				return fmt.Errorf("encrypt link %s: %w", x.id, err)
+			}
+			r.Links++
 		}
 	}
 }

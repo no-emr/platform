@@ -45,7 +45,7 @@ const (
 	// payloads waiting to be delivered
 	PurposeWebhookSecret = "webhook_secret"
 	PurposeEvent         = "event"
-	// PurposeFact seals a fact's raw_name and data; PurposeFactGroup is the
+	// PurposeFact seals a fact's raw_name and data, and a link's rationale; PurposeFactGroup is the
 	// blind index of the name the current-state views group by
 	PurposeFact      = "patient_fact"
 	PurposeFactGroup = "fact_group"
