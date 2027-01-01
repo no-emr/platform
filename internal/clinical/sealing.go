@@ -55,6 +55,23 @@ func seal(ctx context.Context, s Sealer, tenantID, factID, factType, rawName str
 	return out, nil
 }
 
+// RationaleRecord is the vault record a link's rationale is sealed under,
+// binding the ciphertext to the link
+func RationaleRecord(linkID string) string { return linkID + ":rationale" }
+
+// SealRationale encrypts a link's rationale under the record's data key; an
+// empty rationale stays empty (nil)
+func SealRationale(ctx context.Context, s Sealer, tenantID, linkID, rationale string) ([]byte, error) {
+	if rationale == "" {
+		return nil, nil
+	}
+	enc, err := s.Seal(ctx, tenantID, purposeFact, RationaleRecord(linkID), []byte(rationale))
+	if err != nil {
+		return nil, fmt.Errorf("seal rationale: %w", err)
+	}
+	return enc, nil
+}
+
 // GroupName is the name a current-state view groups a fact by: a medication by
 // its INN, else its name as written; a condition by its name; an allergy by its
 // allergen. Lowercased and trimmed; empty for other fact types.

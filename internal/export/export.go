@@ -295,6 +295,11 @@ func (s *Service) Archive(ctx context.Context, tenantID, patientID string) ([]by
 			return nil, err
 		}
 	}
+	for _, d := range data["fact_link"] {
+		if err := s.openLink(ctx, tenantID, d); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.namePrincipals(ctx, data["access_grant"]); err != nil {
 		return nil, err
 	}
@@ -444,6 +449,25 @@ func (s *Service) openFact(ctx context.Context, tenantID string, d row) error {
 		return fmt.Errorf("fact %s data: %w", id, err)
 	}
 	d["raw_name"], d["data"] = string(raw), details
+	return nil
+}
+
+// openLink puts a link's rationale, as worded, in the clear column of the
+// archive (a link not yet backfilled already has it there)
+func (s *Service) openLink(ctx context.Context, tenantID string, d row) error {
+	if d["rationale_enc"] == nil {
+		return nil
+	}
+	id := fmt.Sprint(d["link_id"])
+	enc, err := bytea(d["rationale_enc"])
+	if err != nil {
+		return err
+	}
+	plain, err := s.keys.Open(ctx, tenantID, vault.PurposeFact, clinical.RationaleRecord(id), enc)
+	if err != nil {
+		return fmt.Errorf("open link %s: %w", id, err)
+	}
+	d["rationale"] = nilIfEmpty(string(plain))
 	return nil
 }
 

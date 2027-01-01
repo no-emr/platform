@@ -212,3 +212,139 @@ func scratchDB(t *testing.T, e *env) (*db.PostgresDB, []*db.Migration) {
 	}
 	return scratch, migrations
 }
+
+// TestLinkRationaleIsSealed: a link's reason is stored only encrypted, bound
+// to the link, and reads return it as written
+func TestLinkRationaleIsSealed(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	tenantID := createTenant(t, e)
+	patientID, _, _ := e.patients.ResolveByIdentifier(ctx, tenantID, "phone", "15550100078")
+	writer := ingest.NewWriteService(e.db, e.facts, e.ontology)
+	actor := ingest.Actor{ID: "key:test", Origin: ingest.OriginAPI}
+	med, err := writer.RecordFacts(ctx, tenantID, patientID, actor, ingest.DocAPIEntry, "", "", medication("Metformin 500", "metformin", "2026-01-01"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := writer.RecordFacts(ctx, tenantID, patientID, actor, ingest.DocAPIEntry, "", "", medication("Glimepiride 1", "glimepiride", "2026-02-01"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const reason = "switched after low sugars on metformin"
+	linkID, err := writer.LinkFacts(ctx, tenantID, patientID, actor, next.FactIDs[0], med.FactIDs[0], "replaces", reason, 0.9)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var clearColumns int
+	e.db.QueryRow(ctx, `SELECT COUNT(*) FROM information_schema.columns
+		WHERE table_name = 'fact_link' AND column_name = 'rationale'`).Scan(&clearColumns)
+	if clearColumns != 0 {
+		t.Error("fact_link still has a clear rationale column")
+	}
+	var enc []byte
+	if err := e.db.QueryRow(ctx, `SELECT rationale_enc FROM fact_link WHERE link_id = $1`, linkID).Scan(&enc); err != nil {
+		t.Fatal(err)
+	}
+	if len(enc) == 0 || bytes.Contains(enc, []byte("metformin")) {
+		t.Errorf("stored rationale = %q", enc)
+	}
+	links, err := e.facts.LinksFor(ctx, tenantID, patientID, []string{med.FactIDs[0]})
+	if err != nil || len(links) != 1 || links[0].Rationale != reason {
+		t.Fatalf("links = %+v %v", links, err)
+	}
+
+	// Bound to the link: the same ciphertext under another link's ID does not open
+	other := uuid.NewString()
+	if _, err := e.vault.Open(ctx, tenantID, vault.PurposeFact, clinical.RationaleRecord(other), enc); err == nil {
+		t.Error("the rationale opened under another link's ID")
+	}
+}
+
+// TestLinkRationaleUpgrade migrates a scratch database to 019, stores a link
+// with a clear rationale as the code before encryption did, and checks that
+// 020 waits for the backfill and then leaves the reason readable
+func TestLinkRationaleUpgrade(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	scratch, migrations := scratchDB(t, e)
+	var upTo019 []*db.Migration
+	for _, m := range migrations {
+		if m.Version <= 19 {
+			upTo019 = append(upTo019, m)
+		}
+	}
+	migrator := db.NewMigrator(scratch)
+	if err := migrator.MigrateUp(ctx, upTo019); err != nil {
+		t.Fatalf("migrate to 019: %v", err)
+	}
+	if err := clinical.SeedOntology(ctx, scratch, e.ontology); err != nil {
+		t.Fatal(err)
+	}
+	kek := make([]byte, 32)
+	rand.Read(kek)
+	wrapper, _ := vault.NewLocalWrapper(kek)
+	keys, err := vault.New(scratch, wrapper, "local://test", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tenantID, patientID := uuid.NewString(), uuid.NewString()
+	for _, x := range []struct {
+		q    string
+		args []interface{}
+	}{
+		{`INSERT INTO tenants (id, name) VALUES ($1, 'Upgrade Record')`, []interface{}{tenantID}},
+		{`INSERT INTO patient (id, tenant_id) VALUES ($2, $1)`, []interface{}{tenantID, patientID}},
+	} {
+		if _, err := scratch.Exec(ctx, x.q, x.args...); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+	}
+	if err := keys.EnsureTenantKeys(ctx, tenantID); err != nil {
+		t.Fatal(err)
+	}
+	facts := clinical.NewPostgresFactStore(scratch, keys)
+	writer := ingest.NewWriteService(scratch, facts, e.ontology)
+	actor := ingest.Actor{ID: "key:test", Origin: ingest.OriginAPI}
+	a, err := writer.RecordFacts(ctx, tenantID, patientID, actor, ingest.DocAPIEntry, "", "", medication("Metformin 500", "metformin", "2026-01-01"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := writer.RecordFacts(ctx, tenantID, patientID, actor, ingest.DocAPIEntry, "", "", medication("Glimepiride 1", "glimepiride", "2026-01-01"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A link as written before encryption: the reason in clear
+	linkID := uuid.NewString()
+	if _, err := scratch.Exec(ctx, `INSERT INTO fact_link (link_id, tenant_id, patient_id, source_fact_id, target_fact_id, link_type, rationale, confidence)
+		VALUES ($1, $2, $3, $4, $5, 'replaces', 'switched for low sugars', 0.9)`, linkID, tenantID, patientID, b.FactIDs[0], a.FactIDs[0]); err != nil {
+		t.Fatalf("seed link: %v", err)
+	}
+	// Any other change to a link is still refused
+	if _, err := scratch.Exec(ctx, `UPDATE fact_link SET confidence = 0.1 WHERE link_id = $1`, linkID); err == nil {
+		t.Error("019 lets a link's confidence change")
+	}
+
+	err = migrator.MigrateUp(ctx, migrations)
+	if err == nil || !strings.Contains(err.Error(), "encrypt-backfill") {
+		t.Fatalf("020 before the backfill = %v", err)
+	}
+	report, err := backfill.Run(ctx, scratch, keys, nil)
+	if err != nil || report.Links != 1 {
+		t.Fatalf("backfill = %+v %v", report, err)
+	}
+	if err := migrator.MigrateUp(ctx, migrations); err != nil {
+		t.Fatalf("020 after the backfill: %v", err)
+	}
+	if again, err := backfill.Run(ctx, scratch, keys, nil); err != nil || again.Links != 0 {
+		t.Errorf("backfill after 020 = %+v %v", again, err)
+	}
+	links, err := facts.LinksFor(ctx, tenantID, patientID, []string{a.FactIDs[0]})
+	if err != nil || len(links) != 1 || links[0].Rationale != "switched for low sugars" {
+		t.Fatalf("links after upgrade = %+v %v", links, err)
+	}
+	if _, err := scratch.Exec(ctx, `UPDATE fact_link SET rationale_enc = NULL WHERE link_id = $1`, linkID); err == nil {
+		t.Error("020 lets a link change")
+	}
+}

@@ -183,7 +183,7 @@ Over the limit, the API answers 429 `RATE_LIMITED` with a `Retry-After` header i
 | `fact.reviewed` | A person confirmed or rejected a fact | `fact_id`, `review_id`, `decision` |
 | `link.added`, `link.retracted` | A link between existing facts changed | `link_id`, `link_type`, `source_fact_id`, `target_fact_id` |
 
-Every event has `type`, `event_id`, `tenant_id` and `occurred_at`. Changes also have `patient_id`, `origin` (`api`, `agent`, `clinician`) and `recorded_by` (the key that wrote, so a client can skip its own changes). Facts extracted from a document are reported only by `extraction.completed`.
+Every event has `type`, `event_id`, `tenant_id` and `occurred_at`. Changes also have `patient_id`, `origin` (`api`, `agent`, `clinician`) and `recorded_by` (the key that wrote, so a client can skip its own changes). Facts extracted from a document are reported only by `extraction.completed`. Removing a document, grant and share changes, and deletion publish no event yet.
 
 ```json
 {"type": "fact.corrected", "event_id": "…", "tenant_id": "…", "occurred_at": "2026-12-01T09:30:00Z",

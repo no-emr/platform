@@ -188,6 +188,9 @@ func TestExportHoldsTheWholeRecord(t *testing.T) {
 	if c.Rows["patient"][0]["name"] != "Test Person" || c.Rows["patient"][0]["name_enc"] != nil {
 		t.Errorf("exported patient = %v", c.Rows["patient"][0])
 	}
+	if l := c.Rows["fact_link"]; len(l) != 1 || l[0]["rationale"] != "noted together" || l[0]["rationale_enc"] != nil {
+		t.Errorf("exported link = %v", l)
+	}
 	for table, n := range want {
 		if got := len(c.Rows[table]); got != n {
 			t.Errorf("%s rows = %d, want %d", table, got, n)

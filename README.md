@@ -145,14 +145,14 @@ Every route writes the same canonical facts, under the same rules.
 |---|---|---|
 | **MCP** | Let agents read summaries and timelines, search facts, walk the graph, record and correct | [MCP tools](docs/mcp/TOOLS.md) |
 | **REST** | Write structured facts, upload documents, correct facts and links, read the record and its originals | [API](docs/api/API.md), [OpenAPI](docs/api/openapi.json) |
-| **Events** | Hear about every change by signed webhook or the events topic | [API](docs/api/API.md) |
+| **Events** | Hear about processed documents, new and corrected facts, reviews and links by signed webhook or the events topic | [API](docs/api/API.md) |
 | **Go client** | Call the API and verify webhooks from Go | [API](docs/api/API.md) |
 | **Command line** | Start, read, grant, share, export and delete a record from a terminal | [noemr](docs/cli.md) |
 
 Install the Go client:
 
 ```bash
-go get github.com/no-emr/platform
+go get github.com/no-emr/platform/pkg/client
 ```
 
 What you can build on it:
@@ -275,4 +275,4 @@ The software is provided "as is", without warranty of any kind; see [LICENSE](LI
 
 ## License
 
-Copyright 2026 The NoEMR Authors. [Apache License 2.0](LICENSE). Third-party notices are in [NOTICE](NOTICE).
+Copyright 2026 Kartha Health. [Apache License 2.0](LICENSE). Third-party notices are in [NOTICE](NOTICE).

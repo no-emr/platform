@@ -59,8 +59,9 @@ key-encryption key (KEK), used through a KeyWrapper
 | Events waiting for webhook delivery | `webhook_delivery.payload_enc`; dropped once delivered or given up |
 | Source artifacts | Ciphertext at `tenants/<tenant>/<source>` |
 | Fact wording and details | `patient_fact.raw_name_enc`, `data_enc`; `group_key` (blind index) for the views |
+| Link rationale | `fact_link.rationale_enc`, bound to the link ID |
 | Share copies | Ciphertext at `tenants/<tenant>/shares/<share>`, sealed first under a fresh per-share key that is returned once and not stored ([SHARES.md](../api/SHARES.md)); passcodes as PBKDF2-SHA256 hashes |
-| Rest of facts, and links | Not app-encrypted (queryable); RLS, identifier minimization, database encryption at rest |
+| Rest of facts and links | Not app-encrypted (queryable); RLS, identifier minimization, database encryption at rest |
 | API keys, operator tokens | SHA-256 hashes (`api_key`, `ADMIN_TOKENS`, `MCP_TOKENS`) |
 
 **Still in clear, by design or not yet done:**
@@ -68,7 +69,7 @@ key-encryption key (KEK), used through a KeyWrapper
 - **`event_outbox`:** events of fact writes until the dispatcher publishes them (normally under a second); IDs and counts only.
 - **Tenant names and configuration**, including webhook URLs.
 - **`source_document` metadata:** MIME type, size, the SHA-256 of the artifact (used for deduplication), received time.
-- **Fact type, tags, assertion, status, dates, numbers and units**, as described in section 1, and **`fact_link.rationale`** (a short reason in the source's or model's words).
+- **Fact type, tags, assertion, status, dates, numbers and units**, as described in section 1, and a link's type, endpoints and confidence.
 - **Logs:** they never contain PHI (IDs, counts and latencies only).
 
 ## 5. The key-encryption key
@@ -84,8 +85,8 @@ VAULT_KEY_CACHE_TTL=5m
 
 Every service that handles tenant data needs these: api, processor, mcp-server, dispatcher, migrate.
 
-- **Losing `VAULT_LOCAL_KEK` makes every tenant's identity vault unreadable.** Back it up the way you back up the database, but separately from it.
-- **Anyone who holds it and a database copy can read the vault.** With the local wrapper, the KEK lives wherever the services' environment lives.
+- **Losing `VAULT_LOCAL_KEK` makes every tenant's encrypted data unreadable:** originals, identifiers, fact wording and details, model output. Back it up the way you back up the database, but separately from it.
+- **Anyone who holds it and a copy of the database and document storage can read that data.** With the local wrapper, the KEK lives wherever the services' environment lives.
 
 **Using a key management service or HSM instead.** Implement `vault.KeyWrapper` (`Wrap`, `Unwrap`, `Close`) for it, with its own URI scheme (for example `kms://...`), and add it to `vault.FromConfig`. The rest of the vault is unchanged:
 - data keys are wrapped and unwrapped through it, with the tenant binding as additional authenticated data;
@@ -93,7 +94,7 @@ Every service that handles tenant data needs these: api, processor, mcp-server, 
 - `vault.SetTenantKEK` re-wraps one tenant's keys under another KEK (for example a key the organization controls), without re-encrypting data;
 - `tenants.kms_key_name` accepts any `scheme://`.
 
-With a KMS-backed wrapper, revoking a KEK becomes a kill switch: every operation that needs that tenant's keys fails closed within `VAULT_KEY_CACHE_TTL`, its document jobs go to `dead-letter-queue` after `BUS_MAX_DELIVERY_ATTEMPTS`, and destroying the key crypto-shreds its identity vault. No such wrapper ships here, and the platform API has no endpoint to set a tenant's own key.
+With a KMS-backed wrapper, revoking a KEK becomes a kill switch: every operation that needs that tenant's keys fails closed within `VAULT_KEY_CACHE_TTL`, its document jobs go to `dead-letter-queue` after `BUS_MAX_DELIVERY_ATTEMPTS`, and destroying the key crypto-shreds that tenant's encrypted data. No such wrapper ships here, and the platform API has no endpoint to set a tenant's own key.
 
 ## 6. Data key rotation
 
@@ -136,6 +137,7 @@ go run ./cmd/migrate encryption-status           # plaintext rows remaining
 - **Covers:** patient identifiers, extraction payloads, facts' wording and details, and artifacts (`encryption-status` reports what is left of each).
 - **Until it runs**, services read legacy plaintext through fallbacks: identifier lookups and legacy artifact keys.
 - **Facts:** migration `011` adds the sealed columns and `012` drops the clear ones. `012` refuses to run while any fact is in clear, so on a database that has facts from before `011`: `migrate up` (stops at `012`), `migrate encrypt-backfill`, then `migrate up` again. `scripts/dev-up.sh` does this. Fact rows stay append-only: between `011` and `012` the only update allowed fills the empty sealed columns once.
+- **Link rationale:** the same in two steps. `019` adds `rationale_enc` and `020` drops `rationale`, refusing while any link has a clear one. Between them the only update allowed moves a clear rationale into `rationale_enc` once.
 
 Run it after configuring the vault and before declaring encryption complete.
 
@@ -145,4 +147,4 @@ Run it after configuring the vault and before declaring encryption complete.
 - **Job notes and event summaries on the bus** are not encrypted under the tenant's key.
 - **No replay tool** for messages in `dead-letter-queue`.
 - **mTLS identity binding:** client certificates are verified against a CA, but are not bound to a specific tenant's API key.
-- **The searchable part of facts and links** (tags, dates, numbers, link rationale) is not app-encrypted. It relies on RLS, identifier minimization and database encryption at rest.
+- **The searchable part of facts and links** (tags, dates, numbers, link types) is not app-encrypted. It relies on RLS, identifier minimization and database encryption at rest.

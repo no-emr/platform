@@ -114,7 +114,7 @@ start_infra() {
 migrate() {
   log "applying migrations and ontology seed"
   go run ./cmd/migrate up && return
-  # 012 refuses to drop clear fact columns until existing facts are encrypted
+  # 012 and 020 refuse to drop clear columns until existing facts and links are encrypted
   log "encrypting stored data, then applying the remaining migrations"
   { go run ./cmd/migrate encrypt-backfill && go run ./cmd/migrate up; } \
     || die "migrations failed. To start over with an empty local database: $0 reset"

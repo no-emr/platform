@@ -183,6 +183,17 @@ func (im *Importer) restore(ctx context.Context, caller access.Caller, tenantID 
 			return nil, err
 		}
 	}
+	for _, d := range c.Rows["fact_link"] {
+		rationale, _ := d["rationale"].(string)
+		enc, err := clinical.SealRationale(ctx, im.keys, tenantID, fmt.Sprint(d["link_id"]), rationale)
+		if err != nil {
+			return nil, fmt.Errorf("link %v: %w", d["link_id"], err)
+		}
+		delete(d, "rationale")
+		if enc != nil {
+			d["rationale_enc"] = hexBytes(enc)
+		}
+	}
 
 	err := im.db.WithTenant(ctx, tenantID, func(tx db.Tx) error {
 		for _, t := range tables {

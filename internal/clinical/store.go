@@ -79,7 +79,7 @@ type StoredFact struct {
 
 // NewLink is a validated link between two stored facts
 type NewLink struct {
-	// LinkID is optional; the database generates one when empty
+	// LinkID is optional; one is chosen when empty
 	LinkID          string
 	SourceFactID    string
 	TargetFactID    string
@@ -247,20 +247,36 @@ func (s *PostgresFactStore) InsertFacts(ctx context.Context, tx db.Tx, tenantID,
 	return ids, nil
 }
 
-// InsertLinks appends links. It never updates existing rows.
+// InsertLinks appends links. It never updates existing rows. A rationale is
+// stored only encrypted under the record's keys, bound to the link ID.
 func (s *PostgresFactStore) InsertLinks(ctx context.Context, tx db.Tx, tenantID, patientID string, links []NewLink) error {
 	for i, l := range links {
 		origin := l.Origin
 		if origin == "" {
 			origin = "extraction"
 		}
+		// The ID is chosen here so the ciphertext can be bound to it
+		id := l.LinkID
+		if id == "" {
+			id = uuid.NewString()
+		}
+		var rationale []byte
+		if l.Rationale != "" {
+			if s.sealer == nil {
+				return fmt.Errorf("link %d: no keys to seal its rationale with", i)
+			}
+			var err error
+			if rationale, err = SealRationale(ctx, s.sealer, tenantID, id, l.Rationale); err != nil {
+				return fmt.Errorf("link %d: %w", i, err)
+			}
+		}
 		_, err := tx.Exec(ctx, `
-			INSERT INTO fact_link (link_id, tenant_id, patient_id, source_fact_id, target_fact_id, link_type, rationale,
+			INSERT INTO fact_link (link_id, tenant_id, patient_id, source_fact_id, target_fact_id, link_type, rationale_enc,
 			                       confidence, origin, source_id, ontology_version, recorded_by, retracts_link_id)
-			VALUES (COALESCE(NULLIF($13, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, NULLIF($6, ''), $7, $8,
+			VALUES ($13::uuid, $1, $2, $3, $4, $5, $6, $7, $8,
 			        NULLIF($9, '')::uuid, NULLIF($10, ''), NULLIF($11, ''), NULLIF($12, '')::uuid)`,
-			tenantID, patientID, l.SourceFactID, l.TargetFactID, l.Type, l.Rationale,
-			l.Confidence, origin, l.SourceID, l.OntologyVersion, l.RecordedBy, l.RetractsLinkID, l.LinkID)
+			tenantID, patientID, l.SourceFactID, l.TargetFactID, l.Type, rationale,
+			l.Confidence, origin, l.SourceID, l.OntologyVersion, l.RecordedBy, l.RetractsLinkID, id)
 		if err != nil {
 			return fmt.Errorf("link %d: insert: %w", i, err)
 		}
@@ -276,7 +292,7 @@ func (s *PostgresFactStore) LinksFor(ctx context.Context, tenantID, patientID st
 	}
 	err := s.db.WithTenant(ctx, tenantID, func(tx db.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT link_id, source_fact_id, target_fact_id, link_type, COALESCE(rationale, ''), confidence, origin,
+			SELECT link_id, source_fact_id, target_fact_id, link_type, rationale_enc, confidence, origin,
 			       COALESCE(source_id::text, ''), COALESCE(recorded_by, ''), created_at
 			FROM v_effective_links
 			WHERE tenant_id = $1 AND patient_id = $2
@@ -288,9 +304,20 @@ func (s *PostgresFactStore) LinksFor(ctx context.Context, tenantID, patientID st
 		defer rows.Close()
 		for rows.Next() {
 			var l StoredLink
-			if err := rows.Scan(&l.LinkID, &l.SourceFactID, &l.TargetFactID, &l.Type, &l.Rationale, &l.Confidence,
+			var rationale []byte
+			if err := rows.Scan(&l.LinkID, &l.SourceFactID, &l.TargetFactID, &l.Type, &rationale, &l.Confidence,
 				&l.Origin, &l.SourceID, &l.RecordedBy, &l.CreatedAt); err != nil {
 				return fmt.Errorf("scan link: %w", err)
+			}
+			if len(rationale) > 0 {
+				if s.sealer == nil {
+					return errors.New("read links: no keys to open them with")
+				}
+				plain, err := s.sealer.Open(ctx, tenantID, purposeFact, RationaleRecord(l.LinkID), rationale)
+				if err != nil {
+					return fmt.Errorf("open link %s: %w", l.LinkID, err)
+				}
+				l.Rationale = string(plain)
 			}
 			links = append(links, l)
 		}
