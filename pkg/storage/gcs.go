@@ -20,7 +20,7 @@ type GCSOptions struct {
 
 // GCSStore stores objects in a Google Cloud Storage bucket. Credentials are
 // Application Default Credentials: GOOGLE_APPLICATION_CREDENTIALS, or the
-// service account of the pod or VM (GKE Workload Identity). The emulator
+// service account of the Cloud Run service or VM. The emulator
 // address in STORAGE_EMULATOR_HOST is honored, for tests.
 type GCSStore struct {
 	client *gcs.Client

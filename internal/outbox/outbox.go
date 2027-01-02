@@ -84,6 +84,23 @@ func (r *Relay) Run(ctx context.Context) error {
 	}
 }
 
+// Drain relays until the outbox is empty, another relay holds it, or ctx
+// ends, and returns how many events it published
+func (r *Relay) Drain(ctx context.Context) (int, error) {
+	total := 0
+	for ctx.Err() == nil {
+		n, err := r.RelayOnce(ctx)
+		total += n
+		if err != nil {
+			return total, err
+		}
+		if n < batchSize {
+			break
+		}
+	}
+	return total, nil
+}
+
 // RelayOnce publishes one batch and returns its size. It returns 0 when the
 // outbox is empty or another relay is at work.
 func (r *Relay) RelayOnce(ctx context.Context) (int, error) {

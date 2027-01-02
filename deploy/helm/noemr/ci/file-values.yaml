@@ -1,9 +1,0 @@
-# A trial install on one node: file storage, chart-made Secret
-secrets:
-  values:
-    database_url: postgres://noemr:noemr@postgres:5432/noemr?sslmode=disable
-    vault_local_kek: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
-api: { replicas: 1 }
-mcpServer: { replicas: 1 }
-processor: { replicas: 1 }
-persistence: { accessMode: ReadWriteOnce }

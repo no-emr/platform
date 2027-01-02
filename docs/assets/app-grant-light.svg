@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 700" width="1240" height="700" role="img" aria-labelledby="t d">
+<title id="t">Two sign-ins, one grant</title><desc id="d">A person signs in with their provider and a chat backend signs in as itself with its own credential, such as a service account. NoEMR knows them as two principals, not tied together anywhere else. The owner grants the backend&#x27;s principal the app role on their record. The backend can then read and add to that record, logged under the grant; granting, sharing, exporting and deleting answer 403. When the owner revokes the grant, or it expires, the backend gets 404 again. The backend keeps its own map from chat number to record, built with a one-time link sent to that number.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0b0b0b"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d10028"/></marker><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5c5c5c"/></marker></defs>
+<rect x="0" y="0" width="1240" height="700" fill="#ffffff"/>
+<rect x="0" y="0" width="1240" height="10" fill="#0b0b0b"/>
+<text xml:space="preserve" x="40" y="56" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#0b0b0b" text-anchor="start">Two sign-ins, one grant</text>
+<text xml:space="preserve" x="40" y="84" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#5c5c5c" text-anchor="start">The person and the chat backend sign in separately. The owner&#x27;s grant is the only link between them.</text>
+<rect x="40" y="120" width="300" height="110" fill="#f2f2f2" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="58" y="148" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="start">Person (the owner)</text>
+<text xml:space="preserve" x="58" y="172" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">signs in with their provider,</text>
+<text xml:space="preserve" x="58" y="190" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">e.g. Identity Platform</text>
+<text xml:space="preserve" x="58" y="208" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">→ ID token: &quot;I am this person&quot;</text>
+<rect x="900" y="120" width="300" height="110" fill="#f2f2f2" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="918" y="148" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="start">Chat backend (the app)</text>
+<text xml:space="preserve" x="918" y="172" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">signs in as itself, e.g. a Cloud</text>
+<text xml:space="preserve" x="918" y="190" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">Run service account</text>
+<text xml:space="preserve" x="918" y="208" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">→ ID token: &quot;I am this app&quot;</text>
+<rect x="40" y="290" width="1160" height="300" fill="#ffffff" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="60" y="318" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="start">NoEMR</text>
+<rect x="60" y="338" width="250" height="76" fill="#f2f2f2" stroke="#c4c4c4" stroke-width="1"/>
+<text xml:space="preserve" x="76" y="362" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0b0b0b" text-anchor="start">principal</text>
+<text xml:space="preserve" x="76" y="386" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">person: iss, sub</text>
+<rect x="930" y="338" width="250" height="76" fill="#f2f2f2" stroke="#c4c4c4" stroke-width="1"/>
+<text xml:space="preserve" x="946" y="362" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0b0b0b" text-anchor="start">principal</text>
+<text xml:space="preserve" x="946" y="386" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">app: iss, sub</text>
+<line x1="190" y1="230" x2="190" y2="336" stroke="#0b0b0b" stroke-width="2" marker-end="url(#a)"/>
+<line x1="1050" y1="230" x2="1050" y2="336" stroke="#0b0b0b" stroke-width="2" marker-end="url(#a)"/>
+<rect x="430" y="338" width="380" height="76" fill="#f2f2f2" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="446" y="362" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#0b0b0b" text-anchor="start">The person&#x27;s record</text>
+<text xml:space="preserve" x="446" y="386" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">facts, documents, access log</text>
+<rect x="430" y="446" width="380" height="128" fill="#ffffff" stroke="#d10028" stroke-width="3"/>
+<text xml:space="preserve" x="446" y="472" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#d10028" text-anchor="start">access_grant  (one row, checked every request)</text>
+<text xml:space="preserve" x="446" y="498" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">record:    the person&#x27;s</text>
+<text xml:space="preserve" x="446" y="518" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">principal: the app</text>
+<text xml:space="preserve" x="446" y="538" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">role app · can_write · expires_at</text>
+<text xml:space="preserve" x="446" y="560" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">the owner creates it, and can revoke it</text>
+<path d="M310 390 L370 390 L370 500 L428 500" fill="none" stroke="#d10028" stroke-width="3" marker-end="url(#r)"/>
+<text xml:space="preserve" x="322" y="530" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#d10028" text-anchor="start">1  owner grants</text>
+<line x1="928" y1="366" x2="812" y2="366" stroke="#0b0b0b" stroke-width="2" marker-end="url(#a)"/>
+<text xml:space="preserve" x="840" y="356" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">2  read, add</text>
+<text xml:space="preserve" x="822" y="388" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">allowed by the</text>
+<text xml:space="preserve" x="822" y="404" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">grant, logged</text>
+<path d="M928 420 L880 420 L880 510 L812 510" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#m)"/>
+<text xml:space="preserve" x="890" y="462" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">3  grant, share, export,</text>
+<text xml:space="preserve" x="890" y="480" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">    delete → 403</text>
+<text xml:space="preserve" x="890" y="498" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">4  after revoke or</text>
+<text xml:space="preserve" x="890" y="516" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">    expiry → 404</text>
+<rect x="40" y="612" width="1160" height="62" fill="#f2f2f2" stroke="#c4c4c4" stroke-width="1"/>
+<text xml:space="preserve" x="58" y="638" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0b0b0b" text-anchor="start">Which record is a chat number&#x27;s? NoEMR does not say: the backend keeps its own map from number to patient_id,</text>
+<text xml:space="preserve" x="58" y="658" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">built with a one-time link sent only to that number, which the person opens to sign in and grant.</text>
+</svg>

@@ -189,6 +189,35 @@ func (s *Subscriber) Start(ctx context.Context, handler bus.Handler) error {
 	}
 }
 
+// Drain handles ready messages until none is left or ctx ends. Handlers
+// run to the end even after ctx ends: it only stops new claims.
+func (s *Subscriber) Drain(ctx context.Context, handler bus.Handler) (int, error) {
+	handled := 0
+	for ctx.Err() == nil {
+		batch, err := s.claim(ctx)
+		if err != nil {
+			if ctx.Err() != nil {
+				break
+			}
+			return handled, fmt.Errorf("bus claim: %w", err)
+		}
+		if len(batch) == 0 {
+			break
+		}
+		var wg sync.WaitGroup
+		for _, c := range batch {
+			wg.Add(1)
+			go func(c claimed) {
+				defer wg.Done()
+				s.handle(context.WithoutCancel(ctx), handler, c)
+			}(c)
+		}
+		wg.Wait()
+		handled += len(batch)
+	}
+	return handled, nil
+}
+
 // claim leases up to Workers ready messages: due, not leased, and each the
 // oldest of its key
 func (s *Subscriber) claim(ctx context.Context) ([]claimed, error) {

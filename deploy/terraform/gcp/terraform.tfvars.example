@@ -1,5 +1,0 @@
-project_id = "example-project"
-region     = "europe-west1"
-namespace  = "noemr"
-# projects/<project>/global/networks/<vpc>, with private services access set up
-network = "projects/example-project/global/networks/default"

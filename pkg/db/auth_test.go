@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/oauth2"
 
@@ -15,7 +15,9 @@ import (
 )
 
 func TestRDSIAMToken(t *testing.T) {
-	src := rdsIAM{region: "eu-west-1", creds: credentials.NewStaticCredentialsProvider("AKIDEXAMPLE", "secret", "")}
+	src := rdsIAM{region: "eu-west-1", creds: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+		return aws.Credentials{AccessKeyID: "AKIDEXAMPLE", SecretAccessKey: "secret"}, nil
+	})}
 	tok, err := src.Password(context.Background(), "db.example.eu-west-1.rds.amazonaws.com", 5432, "noemr_service")
 	if err != nil {
 		t.Fatal(err)

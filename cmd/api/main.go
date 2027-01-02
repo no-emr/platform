@@ -37,6 +37,7 @@ import (
 	"github.com/no-emr/platform/pkg/storage"
 	"github.com/no-emr/platform/pkg/tlsconfig"
 	"github.com/no-emr/platform/pkg/vault"
+	"github.com/no-emr/platform/pkg/wake"
 )
 
 func main() {
@@ -87,6 +88,13 @@ func main() {
 	}
 	defer producer.Close()
 	logger.Info("message bus initialized", zap.String("bus", busprovider.Describe(cfg)))
+	// Workers in drain mode: a queued document wakes the processor, and a
+	// write (events in the outbox) wakes the dispatcher
+	waker, err := wake.New(context.Background(), cfg.Wake)
+	if err != nil {
+		logger.Fatal("failed to initialize waking", zap.Error(err))
+	}
+	producer = wake.Publisher(producer, waker)
 
 	store, err := storage.New(context.Background(), cfg.Storage)
 	if err != nil {
@@ -154,7 +162,7 @@ func main() {
 	httpServer := &http.Server{
 		TLSConfig:         tlsCfg,
 		Addr:              fmt.Sprintf(":%d", cfg.API.Port),
-		Handler:           server.Handler(),
+		Handler:           wake.AfterWrites(server.Handler(), waker, wake.Dispatcher),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      60 * time.Second,

@@ -1,0 +1,25 @@
+# cp terraform.tfvars.example terraform.tfvars, then ./deploy.sh
+region = "us-east-1"
+
+# The two public hosts, and the Route 53 zone they are in. Without a zone,
+# set certificate_arn to an ACM certificate for both and point the hosts at
+# the alb_dns_name output.
+api_host        = "api.example.org"
+mcp_host        = "mcp.example.org"
+route53_zone_id = ""
+# certificate_arn = ""
+
+# Sign-in for people: issuer_url|audience (docs/deploy/SIGN_IN.md).
+# Empty: the API takes API keys only.
+oidc_issuers = ""
+
+# claude, or openai for any OpenAI-compatible server
+ai_provider = "claude"
+# ai_model        = ""
+# openai_base_url = ""
+
+# db.t4g.micro is the cheapest; db.t4g.small or larger for real use
+db_instance_class = "db.t4g.micro"
+
+# true: tasks in private subnets behind a NAT gateway (costs more)
+nat_gateway = false

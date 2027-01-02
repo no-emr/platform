@@ -63,7 +63,7 @@ func TestSignInOverMCP(t *testing.T) {
 	tools := newTools(t, graphFacts()).WithWriter(writer)
 	authz := &personAuthz{}
 	server := NewServer(tools, TokenSession(), authz, "test")
-	srv := httptest.NewServer(auth.RequireBearerToken(verifier, nil)(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)))
+	srv := httptest.NewServer(auth.RequireBearerToken(verifier, nil)(HTTPHandler(server)))
 	defer srv.Close()
 	client := mcp.NewClient(&mcp.Implementation{Name: "signin-test", Version: "0"}, nil)
 	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: srv.URL,

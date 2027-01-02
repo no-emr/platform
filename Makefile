@@ -105,7 +105,7 @@ test-coverage: test ## Run tests with an HTML coverage report
 test-cloud: ## Test S3, Cloud Storage and AWS KMS against emulators in Docker (scripts/test-cloud.sh)
 	@scripts/test-cloud.sh
 
-check-deploy: ## Render and check the Helm chart, Terraform and production Compose (scripts/check-deploy.sh)
+check-deploy: ## Check the Cloud Run and ECS Terraform and production Compose (scripts/check-deploy.sh)
 	@scripts/check-deploy.sh
 
 test-integration: ## Run integration tests (NOEMR_TEST_DATABASE_URL); the bus test uses NOEMR_TEST_BUS, postgres by default

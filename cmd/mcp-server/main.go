@@ -32,6 +32,7 @@ import (
 	"github.com/no-emr/platform/pkg/logger"
 	"github.com/no-emr/platform/pkg/tlsconfig"
 	"github.com/no-emr/platform/pkg/vault"
+	"github.com/no-emr/platform/pkg/wake"
 )
 
 const version = "0.2.0"
@@ -135,7 +136,7 @@ func main() {
 		logger.Fatal("invalid MCP token configuration", zap.Error(err))
 	}
 	server := noemrmcp.NewServer(tools, noemrmcp.TokenSession(), authz, version)
-	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
+	mcpHandler := noemrmcp.HTTPHandler(server)
 
 	mux := http.NewServeMux()
 	var bearer *auth.RequireBearerTokenOptions
@@ -162,10 +163,15 @@ func main() {
 	if err != nil {
 		logger.Fatal("invalid MCP TLS configuration", zap.Error(err))
 	}
+	// A tool call that writes records events: wake the dispatcher (drain mode)
+	waker, err := wake.New(context.Background(), cfg.Wake)
+	if err != nil {
+		logger.Fatal("failed to initialize waking", zap.Error(err))
+	}
 	httpServer := &http.Server{
 		TLSConfig:         tlsCfg,
 		Addr:              fmt.Sprintf(":%d", cfg.MCP.Port),
-		Handler:           mux,
+		Handler:           wake.AfterWrites(mux, waker, wake.Dispatcher),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {

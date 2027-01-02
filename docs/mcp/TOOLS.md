@@ -11,6 +11,8 @@ Reference for the NoEMR MCP server (`cmd/mcp-server`, `internal/mcp`). The serve
 
 Read tools need the `read` scope; write tools `ingest` or `write`; `list_tags` any credential. A signed-in person or app has no scopes: their grant on the record decides, as over REST (a viewer reads, a caregiver or an app granted write also writes). Every tool that names a patient is authorized by `internal/access`, the same check as the HTTP API, and every read is written to the access log first; a read that cannot be logged is refused. The tenant comes from the credential or the grant and is never an argument. No tool grants, shares, exports, deletes, claims, reviews or accepts inbox items.
 
+**Stateless.** The HTTP transport keeps no session on the server: every request is authenticated by its own bearer token, so any instance behind a load balancer or Cloud Run answers any request, and a restart loses nothing. No tool sends requests back to the client.
+
 **Discovery.** With `NOEMR_OIDC_ISSUERS` and `NOEMR_MCP_PUBLIC_URL` set (the endpoint as clients reach it, such as `https://noemr.example/mcp`), the server publishes protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource/mcp`, naming the issuers, and a 401 points to it in `WWW-Authenticate`. An MCP client signs the person in with one of those issuers and sends the token. The token's audience must be the one configured for that issuer. Every tool call counts against the organization's [rate limits](../api/API.md#rate-limits). Dates are `YYYY-MM-DD`.
 
 ## What a fact looks like

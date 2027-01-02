@@ -59,6 +59,9 @@ type Deliverer struct {
 	retry       bus.RetryPolicy
 	concurrency int
 	lease       time.Duration
+
+	pruneMu   sync.Mutex
+	lastPrune time.Time
 }
 
 // NewDeliverer creates a deliverer
@@ -76,14 +79,8 @@ func (d *Deliverer) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	slots := make(chan struct{}, d.concurrency)
-	lastPrune := time.Time{}
 	for ctx.Err() == nil {
-		if time.Since(lastPrune) > pruneInterval {
-			lastPrune = time.Now()
-			if err := d.store.prune(ctx); err != nil {
-				logger.WarnCtx(ctx, "webhook delivery cleanup failed", zap.Error(err))
-			}
-		}
+		d.pruneDue(ctx)
 		claimed := 0
 		if free := cap(slots) - len(slots); free > 0 {
 			batch, err := d.store.claim(ctx, free, perWebhook, d.lease)
@@ -111,6 +108,52 @@ func (d *Deliverer) Run(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// Drain sends the deliveries that are due, until none is due or ctx ends,
+// and returns how many it attempted. Retries due later wait for the next
+// drain.
+func (d *Deliverer) Drain(ctx context.Context) (int, error) {
+	d.pruneDue(ctx)
+	attempted := 0
+	for ctx.Err() == nil {
+		batch, err := d.store.claim(ctx, d.concurrency, perWebhook, d.lease)
+		if err != nil {
+			if ctx.Err() != nil {
+				break
+			}
+			return attempted, fmt.Errorf("claim webhook deliveries: %w", err)
+		}
+		if len(batch) == 0 {
+			break
+		}
+		var wg sync.WaitGroup
+		for _, item := range batch {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				d.attempt(context.WithoutCancel(ctx), item)
+			}()
+		}
+		wg.Wait()
+		attempted += len(batch)
+	}
+	return attempted, nil
+}
+
+// pruneDue removes old delivery records once per pruneInterval
+func (d *Deliverer) pruneDue(ctx context.Context) {
+	d.pruneMu.Lock()
+	due := time.Since(d.lastPrune) > pruneInterval
+	if due {
+		d.lastPrune = time.Now()
+	}
+	d.pruneMu.Unlock()
+	if due {
+		if err := d.store.prune(ctx); err != nil {
+			logger.WarnCtx(ctx, "webhook delivery cleanup failed", zap.Error(err))
+		}
+	}
 }
 
 // attempt sends one delivery and records the outcome

@@ -79,8 +79,8 @@ Three key wrappers ship, chosen by the KEK URI's scheme. Every service that hand
 | `VAULT_PROVIDER` | `VAULT_DEFAULT_KEK` | The KEK lives in | Binding data goes in |
 |---|---|---|---|
 | `local` | `local://<name>` | `VAULT_LOCAL_KEK`, a base64 32-byte key in the services' environment | AES-256-GCM additional data |
-| `awskms` | `awskms://<key or alias ARN>` | AWS KMS; credentials from the AWS default chain (IRSA, EKS Pod Identity, an instance profile) | the encryption context `noemr_aad`, which CloudTrail logs and Decrypt requires |
-| `gcpkms` | `gcpkms://projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>` | Google Cloud KMS; Application Default Credentials (GKE Workload Identity, a VM's service account) | the additional authenticated data, with CRC32C checked both ways |
+| `awskms` | `awskms://<key or alias ARN>` | AWS KMS; credentials from the AWS default chain (an ECS task role, an instance profile) | the encryption context `noemr_aad`, which CloudTrail logs and Decrypt requires |
+| `gcpkms` | `gcpkms://projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>` | Google Cloud KMS; Application Default Credentials (the Cloud Run service account, a VM's service account) | the additional authenticated data, with CRC32C checked both ways |
 
 ```bash
 # Development (scripts/dev-up.sh generates this into .dev/env)

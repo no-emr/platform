@@ -126,8 +126,8 @@ type awsKMS interface {
 
 // AWSKMSWrapper wraps tenant keys with an AWS KMS key. The binding data goes
 // in the encryption context, which KMS logs in CloudTrail and requires again
-// to decrypt. Credentials come from the AWS default chain (IRSA, EKS Pod
-// Identity, an instance profile, environment); the region from the key ARN.
+// to decrypt. Credentials come from the AWS default chain (an ECS task
+// role, an instance profile, environment); the region from the key ARN.
 type AWSKMSWrapper struct {
 	endpoint string
 	mu       sync.Mutex
@@ -240,7 +240,7 @@ func (g gcpClient) Close() error { return g.c.Close() }
 // GCPKMSWrapper wraps tenant keys with a Cloud KMS symmetric key. The
 // binding data is the additional authenticated data. Both directions check
 // CRC32C, as Google recommends. Credentials are Application Default
-// Credentials (GKE Workload Identity, a VM's service account, or
+// Credentials (the Cloud Run service account, a VM's service account, or
 // GOOGLE_APPLICATION_CREDENTIALS).
 type GCPKMSWrapper struct {
 	c gcpKMS

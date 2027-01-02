@@ -1,5 +1,8 @@
 # Build stage
-FROM golang:1.24-alpine AS builder
+# Compiled for the target on the build machine's own platform: no emulation
+FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS builder
+ARG TARGETOS=linux
+ARG TARGETARCH
 
 RUN apk add --no-cache git
 
@@ -10,7 +13,7 @@ RUN go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o migrate ./cmd/migrate
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags="-w -s" -o migrate ./cmd/migrate
 
 # Final stage
 FROM alpine:3.20

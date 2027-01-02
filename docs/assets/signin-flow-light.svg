@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 610" width="1320" height="610" role="img" aria-labelledby="t d">
+<title id="t">How a sign-in token reaches a record</title><desc id="d">An app gets an ID token from the sign-in provider and sends it to the NoEMR API or MCP server. NoEMR verifies the token (issuer listed, signature, issuer, audience, expiry) or answers 401; maps issuer and subject to a principal and keeps nothing else from the token; looks up an active grant to the record the route names that allows the action, or answers 404 without a grant and 403 when the grant does not allow it; writes the access log entry for reads, refusing the read if it cannot; and runs the request as the noemr_app role with the grant&#x27;s organization set, so row-level security returns only that record&#x27;s rows.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0b0b0b"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d10028"/></marker><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5c5c5c"/></marker></defs>
+<rect x="0" y="0" width="1320" height="610" fill="#ffffff"/>
+<rect x="0" y="0" width="1320" height="10" fill="#0b0b0b"/>
+<text xml:space="preserve" x="40" y="56" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#0b0b0b" text-anchor="start">How a sign-in token reaches a record</text>
+<text xml:space="preserve" x="40" y="84" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#5c5c5c" text-anchor="start">The token only says who is calling. A grant in NoEMR decides what they reach, on every request.</text>
+<rect x="40" y="120" width="250" height="96" fill="#f2f2f2" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="58" y="148" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="start">Sign-in provider</text>
+<text xml:space="preserve" x="58" y="172" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">Identity Platform, Cognito,</text>
+<text xml:space="preserve" x="58" y="190" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">Google, Auth0, Keycloak, Entra ID</text>
+<rect x="40" y="262" width="250" height="96" fill="#ffffff" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="58" y="290" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="start">App</text>
+<text xml:space="preserve" x="58" y="314" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">signs the person in,</text>
+<text xml:space="preserve" x="58" y="332" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#5c5c5c" text-anchor="start">sends Authorization: Bearer &lt;ID token&gt;</text>
+<line x1="165" y1="216" x2="165" y2="260" stroke="#0b0b0b" stroke-width="2" marker-end="url(#a)"/>
+<text xml:space="preserve" x="176" y="244" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0b0b0b" text-anchor="start">ID token</text>
+<rect x="330" y="120" width="950" height="390" fill="#f2f2f2" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="350" y="148" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#0b0b0b" text-anchor="start">NoEMR API or MCP server</text>
+<line x1="290" y1="310" x2="348" y2="310" stroke="#0b0b0b" stroke-width="2" marker-end="url(#a)"/>
+<rect x="350" y="178" width="216" height="190" fill="#ffffff" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="364" y="208" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0b0b0b" text-anchor="start">1  Verify the token</text>
+<text xml:space="preserve" x="364" y="238" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">issuer listed in oidc_issuers</text>
+<text xml:space="preserve" x="364" y="258" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">signature (issuer&#x27;s keys)</text>
+<text xml:space="preserve" x="364" y="278" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">iss, aud, exp; read sub</text>
+<text xml:space="preserve" x="364" y="298" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">and auth_time</text>
+<line x1="566" y1="273.0" x2="585" y2="273.0" stroke="#0b0b0b" stroke-width="2" marker-end="url(#a)"/>
+<line x1="458.0" y1="368" x2="458.0" y2="402" stroke="#5c5c5c" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#m)"/>
+<text xml:space="preserve" x="458.0" y="424" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#5c5c5c" text-anchor="middle">401  invalid token</text>
+<rect x="586" y="178" width="216" height="190" fill="#ffffff" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="600" y="208" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0b0b0b" text-anchor="start">2  Principal</text>
+<text xml:space="preserve" x="600" y="238" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">(iss, sub) → principal ID,</text>
+<text xml:space="preserve" x="600" y="258" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">created on first sign-in</text>
+<text xml:space="preserve" x="600" y="278" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start"></text>
+<text xml:space="preserve" x="600" y="298" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">the token is not stored</text>
+<line x1="802" y1="273.0" x2="821" y2="273.0" stroke="#0b0b0b" stroke-width="2" marker-end="url(#a)"/>
+<rect x="822" y="178" width="216" height="190" fill="#ffffff" stroke="#d10028" stroke-width="3"/>
+<text xml:space="preserve" x="836" y="208" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#d10028" text-anchor="start">3  Grant</text>
+<text xml:space="preserve" x="836" y="238" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">an active grant of this principal</text>
+<text xml:space="preserve" x="836" y="258" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">to the patient the route names?</text>
+<text xml:space="preserve" x="836" y="278" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">does its role allow the action?</text>
+<text xml:space="preserve" x="836" y="298" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">it gives the organization</text>
+<line x1="1038" y1="273.0" x2="1057" y2="273.0" stroke="#0b0b0b" stroke-width="2" marker-end="url(#a)"/>
+<line x1="930.0" y1="368" x2="930.0" y2="402" stroke="#5c5c5c" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#m)"/>
+<text xml:space="preserve" x="930.0" y="424" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#5c5c5c" text-anchor="middle">404  no grant</text>
+<text xml:space="preserve" x="930.0" y="442" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#5c5c5c" text-anchor="middle">403  not allowed</text>
+<rect x="1058" y="178" width="216" height="190" fill="#ffffff" stroke="#0b0b0b" stroke-width="2"/>
+<text xml:space="preserve" x="1072" y="208" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0b0b0b" text-anchor="start">4  Log, then enter</text>
+<text xml:space="preserve" x="1072" y="238" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">reads: access_log row first</text>
+<text xml:space="preserve" x="1072" y="258" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">SET LOCAL ROLE noemr_app</text>
+<text xml:space="preserve" x="1072" y="278" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">app.tenant_id = grant&#x27;s org</text>
+<text xml:space="preserve" x="1072" y="298" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#0b0b0b" text-anchor="start">row-level security applies</text>
+<line x1="1166.0" y1="368" x2="1166.0" y2="402" stroke="#5c5c5c" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#m)"/>
+<text xml:space="preserve" x="1166.0" y="424" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#5c5c5c" text-anchor="middle">read refused if</text>
+<text xml:space="preserve" x="1166.0" y="442" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#5c5c5c" text-anchor="middle">the log fails</text>
+<text xml:space="preserve" x="350" y="490" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">Then the handler runs, inside the one record the grant opened.</text>
+<text xml:space="preserve" x="40" y="548" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#5c5c5c" text-anchor="start">In the code</text>
+<text xml:space="preserve" x="40" y="572" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">1  internal/access/oidc.go  Verify</text>
+<text xml:space="preserve" x="40" y="590" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">2  internal/access/service.go  SignIn</text>
+<text xml:space="preserve" x="560" y="572" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">3  internal/access/service.go  Authorize, grantFor · access.go  Grant.allows</text>
+<text xml:space="preserve" x="560" y="590" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">4  pkg/db/db.go  WithTenant · migrations  tenant_isolation_policy</text>
+</svg>

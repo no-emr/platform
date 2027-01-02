@@ -381,3 +381,22 @@ func TestSettingsFromFiles(t *testing.T) {
 		t.Errorf("an unreadable _FILE = %v", err)
 	}
 }
+
+func TestValidateWorker(t *testing.T) {
+	for _, c := range []struct {
+		cfg Config
+		ok  bool
+	}{
+		{Config{}, true},
+		{Config{Worker: WorkerConfig{Mode: "poll"}}, true},
+		{Config{Worker: WorkerConfig{Mode: "drain", DrainBudget: time.Minute}, Bus: BusConfig{Provider: "postgres"}}, true},
+		{Config{Worker: WorkerConfig{Mode: "drain", DrainBudget: time.Minute}, Bus: BusConfig{Provider: "kafka"}}, false},
+		{Config{Worker: WorkerConfig{Mode: "drain"}, Bus: BusConfig{Provider: "postgres"}}, false},
+		{Config{Worker: WorkerConfig{Mode: "push"}}, false},
+		{Config{Wake: WakeConfig{Queue: "projects/p/locations/r/queues/q"}}, false},
+	} {
+		if err := c.cfg.ValidateWorker(); (err == nil) != c.ok {
+			t.Errorf("%+v %+v: %v", c.cfg.Worker, c.cfg.Wake, err)
+		}
+	}
+}

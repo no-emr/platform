@@ -35,7 +35,7 @@ type S3Options struct {
 
 // S3Store stores objects in an S3 or S3-compatible bucket. Credentials come
 // from the AWS default chain: environment, shared config, or the role of the
-// pod or instance (IRSA, EKS Pod Identity, an instance profile).
+// task or instance (an ECS task role, an instance profile).
 type S3Store struct {
 	client *s3.Client
 	o      S3Options

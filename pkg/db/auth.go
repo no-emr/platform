@@ -63,7 +63,7 @@ func passwordSourceFor(ctx context.Context, cfg config.DatabaseConfig) (password
 }
 
 // rdsIAM signs an RDS IAM authentication token (valid 15 minutes) for the
-// connection's host, port and user with the pod's AWS credentials
+// connection's host, port and user with the task's AWS credentials
 type rdsIAM struct {
 	region string
 	creds  aws.CredentialsProvider

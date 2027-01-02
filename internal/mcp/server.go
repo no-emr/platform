@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -99,6 +100,15 @@ func TokenSession() SessionFunc {
 // NewServer builds the MCP server. Every tool that names a record asks authz
 // first, which writes the access log for reads; a nil authz refuses them all.
 // Write tools are registered only when tools has a writer.
+// HTTPHandler serves the server over Streamable HTTP, stateless: no session
+// lives in one instance's memory, so any instance behind a load balancer or
+// Cloud Run can answer any request. Every request carries its own bearer
+// token, and no tool calls back to the client.
+func HTTPHandler(server *mcp.Server) http.Handler {
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true})
+}
+
 func NewServer(tools *Tools, sessions SessionFunc, authz Authorizer, version string) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "noemr", Title: "NoEMR clinical facts", Version: version}, nil)
 	r := registrar{server: server, sessions: sessions, tools: tools, authz: authz}

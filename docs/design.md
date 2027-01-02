@@ -460,8 +460,8 @@ Each part that depends on where NoEMR runs is an interface with a tested contrac
 | Part | Included | Replace with |
 |---|---|---|
 | Queue | PostgreSQL by default, Kafka optional | A managed queue |
-| Document storage | Local disk, S3-compatible storage | Another object store |
-| Key service | Local key, one cloud KMS | Another KMS or an HSM |
+| Document storage | Local disk, Amazon S3 or S3-compatible storage, Google Cloud Storage | Another object store |
+| Key service | Local key, AWS KMS, Google Cloud KMS | Another KMS or an HSM |
 | AI model | Claude, or any OpenAI-compatible server | A self-hosted model, with Ollama or vLLM |
 
 ### 8.3 Hosting
@@ -476,7 +476,7 @@ The same code runs in every setting:
 
 No host is special, and [export and import](#36-export-and-import) move a record between them. Personal records and provider records should run in separate deployments, so that a provider never controls a person's own record.
 
-The platform runs in containers, on one machine or on Kubernetes. Every setting needs the same basics: database upgrades, health checks, private networking between parts, and a backup restore that has been tested.
+The platform runs in containers, on one machine or on a managed container service such as Cloud Run or ECS. Every setting needs the same basics: database upgrades, health checks, private networking between parts, and a backup restore that has been tested.
 
 ## 9. Security and encryption
 

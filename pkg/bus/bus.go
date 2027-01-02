@@ -134,6 +134,15 @@ type Subscriber interface {
 	Close() error
 }
 
+// Drainer is a Subscriber that can also handle what is ready now and
+// return, for workers started per request (NOEMR_WORKER_MODE=drain). The
+// PostgreSQL bus implements it.
+type Drainer interface {
+	// Drain handles ready messages until none is ready or ctx ends; messages
+	// in hand when ctx ends are finished. It returns how many it handled.
+	Drain(ctx context.Context, handler Handler) (int, error)
+}
+
 // RetryPolicy bounds redelivery. The Kafka consumer applies it.
 type RetryPolicy struct {
 	MaxDeliveryAttempts int

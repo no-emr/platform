@@ -1,0 +1,15 @@
+# cp terraform.tfvars.example terraform.tfvars, then ./deploy.sh
+project_id = "my-project"
+region     = "us-central1"
+
+# Sign-in for people: issuer_url|audience (docs/deploy/SIGN_IN.md).
+# Empty: the API takes API keys only.
+oidc_issuers = ""
+
+# claude, or openai for any OpenAI-compatible server
+ai_provider = "claude"
+# ai_model        = ""
+# openai_base_url = ""
+
+# db-f1-micro is the cheapest; db-g1-small or db-custom-1-3840 for real use
+db_tier = "db-f1-micro"

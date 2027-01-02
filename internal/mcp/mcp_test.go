@@ -441,7 +441,7 @@ func TestHTTPTransportWithAPIKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := NewServer(tools, TokenSession(), &fakeAuthz{}, "test")
-	handler := auth.RequireBearerToken(verifier, nil)(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil))
+	handler := auth.RequireBearerToken(verifier, nil)(HTTPHandler(server))
 	srv := httptest.NewServer(handler)
 	defer srv.Close()
 
@@ -466,6 +466,59 @@ func TestHTTPTransportWithAPIKey(t *testing.T) {
 	if writer.actor.ID != "key:k9" || writer.actor.Origin != ingest.OriginAgent {
 		t.Errorf("actor = %+v", writer.actor)
 	}
+}
+
+// TestHTTPAnyInstanceAnswers connects through one instance and calls a tool
+// on another, as behind a load balancer or Cloud Run with two instances
+func TestHTTPAnyInstanceAnswers(t *testing.T) {
+	ctx := context.Background()
+	tools := newTools(t, graphFacts()).WithWriter(&fakeWriter{})
+	verifier, err := NewTokenVerifier(nil, fakeKeyAuth{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var instances []*httptest.Server
+	for range 2 {
+		server := NewServer(tools, TokenSession(), &fakeAuthz{}, "test")
+		srv := httptest.NewServer(auth.RequireBearerToken(verifier, nil)(HTTPHandler(server)))
+		defer srv.Close()
+		instances = append(instances, srv)
+	}
+	client := mcp.NewClient(&mcp.Implementation{Name: "http-test", Version: "0"}, nil)
+	rr := &roundRobin{key: "nmr_good", instances: instances}
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: instances[0].URL, HTTPClient: &http.Client{Transport: rr}}, nil)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer session.Close()
+	for i := range 3 {
+		res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "list_tags", Arguments: map[string]any{"axis": "fact"}})
+		if err != nil || res.IsError {
+			t.Fatalf("call %d = %+v, %v", i, res, err)
+		}
+	}
+	if rr.sent[0] == 0 || rr.sent[1] == 0 {
+		t.Errorf("requests per instance = %v, want both used", rr.sent)
+	}
+}
+
+// roundRobin sends each request to the next instance, with a bearer key
+type roundRobin struct {
+	key       string
+	instances []*httptest.Server
+	next      int
+	sent      [2]int
+}
+
+func (r *roundRobin) RoundTrip(req *http.Request) (*http.Response, error) {
+	i := r.next % len(r.instances)
+	r.next++
+	r.sent[i]++
+	req = req.Clone(req.Context())
+	req.URL.Host = strings.TrimPrefix(r.instances[i].URL, "http://")
+	req.Host = req.URL.Host
+	req.Header.Set("Authorization", "Bearer "+r.key)
+	return http.DefaultTransport.RoundTrip(req)
 }
 
 type bearerTransport struct{ key string }

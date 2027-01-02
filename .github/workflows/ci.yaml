@@ -113,7 +113,7 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_wrapper: false
-      - name: Helm chart, Terraform and production Compose
+      - name: Cloud Run and ECS Terraform, production Compose
         run: scripts/check-deploy.sh
 
   fhir:

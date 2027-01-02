@@ -1,5 +1,8 @@
 # Sign-in on a real host
 
+Which credential each part of an app uses, and the common app shapes, are
+in [Building an app](../build-an-app.md).
+
 People and apps sign in with an OpenID Connect provider you choose. NoEMR
 does not run its own accounts or passwords. The local issuer in the
 development stack refuses to start outside `ENVIRONMENT=local`.
@@ -43,6 +46,24 @@ Issuers must use https. Plain http is accepted only on localhost.
 2. Send the ID token, not the access token. Google access tokens are not JWTs.
 3. Set `NOEMR_OIDC_ISSUERS=https://accounts.google.com|<client-id>.apps.googleusercontent.com`.
 
+## Identity Platform (Firebase Authentication)
+
+For patient apps on Google Cloud: email, email link, phone, Google, Apple and
+other sign-in methods, managed by Google.
+
+1. Turn on Identity Platform in the project and enable the sign-in methods.
+2. Send the Firebase ID token (`getIdToken()`).
+3. Set `NOEMR_OIDC_ISSUERS=https://securetoken.google.com/<project-id>|<project-id>`.
+
+## Amazon Cognito
+
+1. Create a user pool and an app client with the authorization code flow
+   and PKCE.
+2. Send the ID token. Cognito access tokens carry `client_id` instead of
+   `aud`, so NoEMR does not accept them, and neither do Cognito
+   client-credentials tokens.
+3. Set `NOEMR_OIDC_ISSUERS=https://cognito-idp.<region>.amazonaws.com/<user-pool-id>|<app-client-id>`.
+
 ## Microsoft Entra ID
 
 Use the v2.0 issuer for your tenant,
@@ -50,6 +71,9 @@ Use the v2.0 issuer for your tenant,
 (client) ID as the audience, and send the ID token.
 
 ## More than one provider
+
+List each issuer once: an issuer takes one audience, and a second entry for
+the same issuer replaces the first.
 
 List several entries:
 

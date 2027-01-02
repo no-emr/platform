@@ -34,7 +34,7 @@ Other checks, each also a CI job:
 
 ```bash
 make test-cloud        # S3, Cloud Storage and KMS against emulators in Docker
-make check-deploy      # Helm chart, Terraform and production Compose
+make check-deploy      # Cloud Run and ECS Terraform, production Compose
 make fhir-validate     # the FHIR view against the HL7 validator (Java)
 (cd sdk/python && PYTHONPATH=src python3 -m unittest discover -s tests)
 (cd sdk/typescript && npm ci && npm test)

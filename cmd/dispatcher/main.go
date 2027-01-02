@@ -15,10 +15,12 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/no-emr/platform/internal/dispatch"
 	"github.com/no-emr/platform/internal/erase"
 	"github.com/no-emr/platform/internal/outbox"
 	"github.com/no-emr/platform/internal/tenant"
 	"github.com/no-emr/platform/internal/webhook"
+	"github.com/no-emr/platform/internal/worker"
 	"github.com/no-emr/platform/pkg/bus"
 	busprovider "github.com/no-emr/platform/pkg/bus/provider"
 	"github.com/no-emr/platform/pkg/config"
@@ -86,12 +88,34 @@ func main() {
 	records := tenant.NewService(tenant.NewStore(database)).WithKeys(keys).WithArtifacts(artifacts)
 	eraser := erase.New(database, artifacts, records, cfg.API.DeletionWindow).WithPublisher(publisher)
 
+	relay := outbox.NewRelay(database, publisher, bus.TopicEvents)
+	deliverer := webhook.NewDeliverer(webhooks, cfg.Webhook)
+
+	if err := cfg.ValidateWorker(); err != nil {
+		logger.Fatal("invalid worker settings", zap.Error(err))
+	}
+	if cfg.Worker.Mode == "drain" {
+		drainer, ok := subscriber.(bus.Drainer)
+		if !ok {
+			logger.Fatal("drain mode needs BUS_PROVIDER=postgres")
+		}
+		h := worker.Handler(func(ctx context.Context) (map[string]int, error) {
+			return dispatch.Drain(ctx, dispatch.Parts{Relay: relay, Events: drainer, Handle: webhooks.HandleEvent,
+				Deliverer: deliverer, Eraser: eraser})
+		}, cfg.Worker.DrainBudget, true)
+		if err := worker.Serve(cfg.Worker.Port, h, 30*time.Second); err != nil {
+			logger.Fatal("dispatcher stopped", zap.Error(err))
+		}
+		logger.Info("dispatcher stopped")
+		return
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	g, ctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return outbox.NewRelay(database, publisher, bus.TopicEvents).Run(ctx) })
+	g.Go(func() error { return relay.Run(ctx) })
 	g.Go(func() error { return subscriber.Start(ctx, webhooks.HandleEvent) })
-	g.Go(func() error { return webhook.NewDeliverer(webhooks, cfg.Webhook).Run(ctx) })
+	g.Go(func() error { return deliverer.Run(ctx) })
 	g.Go(func() error { return eraser.Run(ctx, time.Minute) })
 	logger.Info("dispatcher started", zap.String("bus", busprovider.Describe(cfg)))
 

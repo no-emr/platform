@@ -29,6 +29,35 @@ type Config struct {
 	API      APIConfig
 	Vault    VaultConfig
 	Webhook  WebhookConfig
+	Worker   WorkerConfig
+	Wake     WakeConfig
+}
+
+// WorkerConfig sets how the processor and dispatcher run
+type WorkerConfig struct {
+	// Mode: "poll" (the default) works in a loop; "drain" serves HTTP on
+	// PORT and works only during a request to POST /drain, until nothing is
+	// ready (Cloud Run with scale to zero). drain needs BUS_PROVIDER=postgres.
+	Mode string
+	// Port for drain mode (PORT, which Cloud Run sets)
+	Port int
+	// DrainBudget is how long one drain keeps taking new work
+	DrainBudget time.Duration
+}
+
+// WakeConfig lets a service wake a worker in drain mode: a Cloud Tasks task
+// that calls the worker's /drain, signed as ServiceAccount. Empty Queue
+// turns waking off.
+type WakeConfig struct {
+	// Queue: projects/<project>/locations/<region>/queues/<queue>
+	Queue string
+	// ServiceAccount signs the OIDC token the worker's Cloud Run checks
+	ServiceAccount string
+	// ProcessorURL and DispatcherURL are the workers' base URLs
+	ProcessorURL  string
+	DispatcherURL string
+	// Window groups wakes: one task per worker per window, run at its end
+	Window time.Duration
 }
 
 // WebhookConfig tunes webhook delivery (cmd/dispatcher)
@@ -280,6 +309,18 @@ func Load() (cfg *Config, err error) {
 		API:         loadAPIConfig(),
 		Vault:       loadVaultConfig(),
 		Webhook:     loadWebhookConfig(),
+		Worker: WorkerConfig{
+			Mode:        getEnv("NOEMR_WORKER_MODE", "poll"),
+			Port:        getEnvAsInt("PORT", 8080),
+			DrainBudget: getEnvAsDuration("NOEMR_DRAIN_BUDGET", 5*time.Minute),
+		},
+		Wake: WakeConfig{
+			Queue:          getEnv("NOEMR_WAKE_QUEUE", ""),
+			ServiceAccount: getEnv("NOEMR_WAKE_SERVICE_ACCOUNT", ""),
+			ProcessorURL:   getEnv("NOEMR_WAKE_PROCESSOR_URL", ""),
+			DispatcherURL:  getEnv("NOEMR_WAKE_DISPATCHER_URL", ""),
+			Window:         getEnvAsDuration("NOEMR_WAKE_WINDOW", 5*time.Second),
+		},
 	}
 
 	// Validate required fields
@@ -360,6 +401,26 @@ func (c *Config) ValidateBus() error {
 	}
 	if b.RetryMinBackoff < 0 || b.RetryMaxBackoff < b.RetryMinBackoff {
 		return fmt.Errorf("BUS_RETRY_MIN_BACKOFF/BUS_RETRY_MAX_BACKOFF must satisfy 0 <= min <= max")
+	}
+	return nil
+}
+
+// ValidateWorker checks the processor's and dispatcher's run mode
+func (c *Config) ValidateWorker() error {
+	switch c.Worker.Mode {
+	case "", "poll":
+	case "drain":
+		if c.Bus.Provider != "postgres" {
+			return fmt.Errorf("NOEMR_WORKER_MODE=drain needs BUS_PROVIDER=postgres")
+		}
+		if c.Worker.DrainBudget <= 0 {
+			return fmt.Errorf("NOEMR_DRAIN_BUDGET must be positive")
+		}
+	default:
+		return fmt.Errorf("NOEMR_WORKER_MODE must be poll or drain")
+	}
+	if c.Wake.Queue != "" && c.Wake.ServiceAccount == "" {
+		return fmt.Errorf("NOEMR_WAKE_QUEUE needs NOEMR_WAKE_SERVICE_ACCOUNT")
 	}
 	return nil
 }
@@ -541,7 +602,7 @@ func loadAIConfig() AIConfig {
 type fileError string
 
 // lookup reads a setting from key or, when key is unset, from the file named
-// by key_FILE (Docker and Kubernetes secrets mounted as files). A missing
+// by key_FILE (Docker and Cloud Run secrets mounted as files). A missing
 // file leaves the setting unset; a file that exists but cannot be read is a
 // startup error.
 func lookup(key string) string {

@@ -147,6 +147,7 @@ Every route writes the same canonical facts, under the same rules.
 | **REST** | Write structured facts, upload documents, correct facts and links, read the record and its originals | [API](docs/api/API.md), [OpenAPI](docs/api/openapi.json) |
 | **Events** | Hear about processed documents, fact and link changes, reviews, removals, grants, shares and deletion by signed webhook or the events topic | [API](docs/api/API.md) |
 | **Clients** | Call the API, verify webhooks and open share links from Go, Python or TypeScript | [Go](docs/api/API.md#go-client), [Python](sdk/python), [TypeScript](sdk/typescript) |
+| **Apps** | Sign people in, pick the credential for each part of an app, and build patient apps, clinic intakes, chat channels and agents | [Building an app](docs/build-an-app.md) |
 | **Command line** | Start, read, grant, share, export and delete a record from a terminal | [noemr](docs/cli.md) |
 
 Install a client:
@@ -203,7 +204,7 @@ More: [local testing](docs/testing/LOCAL_TESTING.md), [the command line](docs/cl
 
 ## Deploying it
 
-[deploy/](deploy/README.md) has Docker Compose for one host (Caddy for TLS, secrets as files), a Helm chart for any Kubernetes, and Terraform for the key, bucket, pod identity and database on AWS and Google Cloud. Images for each release are at `ghcr.io/no-emr/platform-<service>`. Sign-in on a real host: [SIGN_IN.md](docs/deploy/SIGN_IN.md).
+[deploy/](deploy/README.md) has three deployments, each set up by Terraform or Compose and one script. Google Cloud Run uses managed services billed by use: Cloud Run services that scale to zero, Cloud SQL, Cloud KMS and Cloud Storage. AWS runs ECS Fargate behind a load balancer, with RDS, AWS KMS and S3. Docker Compose runs on one host, with Caddy for TLS and optionally PostgreSQL on the same host. From v0.2.0, each release tag publishes images to `ghcr.io/no-emr/platform-<service>`; until then, build them from the Dockerfiles in `cmd/`. Sign-in on a real host: [SIGN_IN.md](docs/deploy/SIGN_IN.md).
 
 ## Project status
 
@@ -218,7 +219,7 @@ Early release: the core of a patient-owned record works end to end today. The [d
 | Ownership | Sign-in (OpenID Connect), grants, custodians and claiming, an access log, visit summaries, share links with a browser viewer, export, import, deletion |
 | Interfaces | REST API with OpenAPI, MCP server, events and webhooks, Go, Python and TypeScript clients, `noemr` command line, a FHIR R4 view |
 | Running it | PostgreSQL only (message bus included; Kafka optional), Claude or any OpenAI-compatible model, originals on disk, S3 or Cloud Storage, keys local or in AWS KMS or Cloud KMS |
-| Deploying | Release images, Docker Compose for one host, a Helm chart, Terraform for AWS and Google Cloud ([deploy](deploy/README.md)) |
+| Deploying | Google Cloud Run and AWS ECS with Terraform, Docker Compose for one host ([deploy](deploy/README.md)) |
 
 **Good places to contribute**
 
@@ -230,7 +231,7 @@ Azure Blob Storage and Key Vault · Apple Health and C-CDA readers · more HL7 v
 - Tag-to-code mappings (ICD-11, ATC, LOINC) are unverified.
 - The FHIR R4 view is checked with the HL7 validator against base R4 only, not against the International Patient Summary or other profiles.
 - With `VAULT_PROVIDER=local` the master key is a setting: mount it from a secret manager (`VAULT_LOCAL_KEK_FILE`) or hold it in AWS KMS or Cloud KMS instead ([encryption](docs/security/ENCRYPTION.md#5-the-key-encryption-key)).
-- The deploy files are checked in CI (chart rendering, schemas, Terraform validation) but have not been run against a live EKS or GKE cluster.
+- The Cloud Run deployment has been run in a live Google Cloud project: deploy, migrations, document processing, waking, and sign-in with Identity Platform and a service account. The ECS deployment is checked in CI (Terraform validation, and a plan against LocalStack) but has not been run in a live AWS account.
 
 ## Repository layout
 
@@ -242,7 +243,7 @@ ontology/            canonical-tags.md (edit this) and tags.json (generated)
 prompts/             extraction: one prompt per document type, with examples; tagging: structured records
 migrations/          database schema, forward-only SQL
 scripts/             local start, demo data, checks
-deploy/              Compose for one host, Helm chart, Terraform for AWS and Google Cloud
+deploy/              Google Cloud Run and AWS ECS (Terraform), Compose for one host
 sdk/                 Python and TypeScript clients
 examples/            apps built on the API
 tests/integration/   tests against PostgreSQL
