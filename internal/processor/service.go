@@ -66,6 +66,14 @@ func NewService(ctx context.Context, cfg *config.Config, publisher bus.Publisher
 	sources := ingest.NewStore(database).WithSealer(v)
 	writer := ingest.NewWriter(database, facts).WithSealer(v)
 	extractor := NewDocumentProcessor(provider, ontology, prompts, sources, writer, facts).WithNameCheck(inbox.New(database, v))
+	if cfg.AI.TranscribeBaseURL != "" {
+		t, err := ai.NewTranscriber(ai.TranscriberConfig{BaseURL: cfg.AI.TranscribeBaseURL, APIKey: cfg.AI.TranscribeAPIKey,
+			Model: cfg.AI.TranscribeModel, Prompt: cfg.AI.TranscribePrompt, Timeout: cfg.AI.Timeout})
+		if err != nil {
+			return fail(err)
+		}
+		extractor.WithTranscriber(t)
+	}
 	s.Processor = New(vault.NewArtifactStore(store, v), extractor, sources, publisher, bus.TopicEvents)
 	return s, nil
 }

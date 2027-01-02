@@ -10,7 +10,6 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/no-emr/platform/internal/clinical"
-	"github.com/no-emr/platform/internal/fhir"
 	"github.com/no-emr/platform/internal/ingest"
 	"github.com/no-emr/platform/pkg/ai"
 	"github.com/no-emr/platform/pkg/logger"
@@ -23,21 +22,20 @@ const structuredModel = "code:fhir-r4"
 // taggingMaxTokens bounds the tag answer: a few tags per fact
 const taggingMaxTokens = 8192
 
-// readStructured maps a FHIR bundle in code, then asks the model for tags
-// only. The model never sets a fact's type, wording, polarity, status, date,
+// readStructured maps a structured record in code (reader), then asks the
+// model for tags only. The model never sets a fact's type, wording, polarity, status, date,
 // dose or value. ok is false when the run failed and was recorded.
 //
 // A tagging failure fails the run rather than storing untagged facts: the
 // high-alert medication check reads drug-class tags, and an untagged
 // anticoagulant without a dose would not be flagged.
-func (d *DocumentProcessor) readStructured(ctx context.Context, job *models.DocumentJob, data []byte, prompt Prompt, log *ingest.ExtractionLog) (*clinical.Extraction, *ai.GenerateResponse, bool) {
-	mapped, err := fhir.Map(data)
+func (d *DocumentProcessor) readStructured(ctx context.Context, job *models.DocumentJob, reader StructuredReader, data []byte, prompt Prompt, log *ingest.ExtractionLog) (*clinical.Extraction, *ai.GenerateResponse, bool) {
+	ex, err := reader.Read(data)
 	if err != nil {
 		log.ErrorMessage = "structured record: " + err.Error()
 		d.recordFailure(ctx, *log)
 		return nil, nil, false
 	}
-	ex := mapped.Extraction
 	if len(ex.Facts) == 0 {
 		// Nothing to tag: no model call
 		return ex, &ai.GenerateResponse{Model: "none"}, true

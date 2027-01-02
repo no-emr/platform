@@ -10,6 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/no-emr/platform/internal/clinical"
+	"github.com/no-emr/platform/internal/hl7v2"
 	"github.com/no-emr/platform/internal/inbox"
 	"github.com/no-emr/platform/internal/ingest"
 	"github.com/no-emr/platform/pkg/ai"
@@ -134,6 +135,9 @@ type DocumentProcessor struct {
 	sources  SourceStore
 	writer   ExtractionWriter
 	names    NameCheck
+	// readers read structured formats by code, by source type (reader.go)
+	readers     map[string]StructuredReader
+	transcriber Transcriber
 }
 
 // NewDocumentProcessor creates a document processor. record may be nil (no
@@ -146,6 +150,7 @@ func NewDocumentProcessor(provider ai.Provider, ontology *clinical.Ontology, pro
 		prompts:  prompts,
 		sources:  sources,
 		writer:   writer,
+		readers:  defaultReaders(),
 	}
 }
 
@@ -169,8 +174,9 @@ func (d *DocumentProcessor) Process(ctx context.Context, job *models.DocumentJob
 		return nil, fmt.Errorf("start processing source: %w", err)
 	}
 
+	reader, structured := d.readers[sourceType]
 	prompt := d.prompts.Get(sourceType)
-	if sourceType == clinical.SourceFHIRBundle {
+	if structured {
 		prompt = d.prompts.Tagging()
 	}
 	log := ingest.ExtractionLog{
@@ -187,19 +193,33 @@ func (d *DocumentProcessor) Process(ctx context.Context, job *models.DocumentJob
 	var aiResp *ai.GenerateResponse
 	var existingRefs map[string]clinical.ExistingRef
 	factsModel := ""
-	if sourceType == clinical.SourceFHIRBundle {
+	if structured {
 		// Structured records are read by code; the model only adds tags (design §4.3)
 		var ok bool
-		if ex, aiResp, ok = d.readStructured(ctx, job, data, prompt, &log); !ok {
+		if ex, aiResp, ok = d.readStructured(ctx, job, reader, data, prompt, &log); !ok {
 			return failed(sourceType), nil
 		}
-		factsModel = structuredModel + "; tags: " + aiResp.Model
+		factsModel = reader.Provenance() + "; tags: " + aiResp.Model
 	} else {
+		input, mimeType := data, job.MimeType
+		transcribed := ""
+		if sourceType == clinical.SourceVoiceNote && strings.HasPrefix(strings.ToLower(mimeType), "audio/") {
+			text, ok := d.transcribe(ctx, job, data, &log)
+			if !ok {
+				return failed(sourceType), nil
+			}
+			input, mimeType = text, "text/plain"
+			transcribed = d.transcriber.Model()
+			defer clear(input)
+		}
 		var ok bool
-		if ex, aiResp, existingRefs, ok = d.extract(ctx, job, data, prompt, &log); !ok {
+		if ex, aiResp, existingRefs, ok = d.extract(ctx, job, input, mimeType, prompt, &log); !ok {
 			return failed(sourceType), nil
 		}
 		factsModel = aiResp.Model
+		if transcribed != "" {
+			factsModel += "; transcribed by " + transcribed
+		}
 	}
 	ex.SourceType = sourceType
 
@@ -287,7 +307,7 @@ func (d *DocumentProcessor) Process(ctx context.Context, job *models.DocumentJob
 
 // extract asks the model to read a document. ok is false when the run failed
 // and the failure was recorded.
-func (d *DocumentProcessor) extract(ctx context.Context, job *models.DocumentJob, data []byte, prompt Prompt, log *ingest.ExtractionLog) (*clinical.Extraction, *ai.GenerateResponse, map[string]clinical.ExistingRef, bool) {
+func (d *DocumentProcessor) extract(ctx context.Context, job *models.DocumentJob, data []byte, mimeType string, prompt Prompt, log *ingest.ExtractionLog) (*clinical.Extraction, *ai.GenerateResponse, map[string]clinical.ExistingRef, bool) {
 	recordText, existingRefs := d.recordContext(ctx, job.TenantID, job.PatientID)
 	message := "Extract all clinical facts from the attached document as atomic, linked notes."
 	if note := strings.TrimSpace(job.Note); note != "" {
@@ -299,7 +319,7 @@ func (d *DocumentProcessor) extract(ctx context.Context, job *models.DocumentJob
 	aiResp, err := d.provider.Generate(ctx, &ai.GenerateRequest{
 		TenantID:     job.TenantID,
 		MessageText:  message,
-		Media:        []ai.Media{{Data: data, MimeType: job.MimeType}},
+		Media:        []ai.Media{{Data: data, MimeType: mimeType}},
 		SystemPrompt: prompt.Text,
 		MaxTokens:    extractionMaxTokens,
 		Temperature:  0,
@@ -333,6 +353,30 @@ func (d *DocumentProcessor) extract(ctx context.Context, job *models.DocumentJob
 		return nil, nil, nil, false
 	}
 	return ex, aiResp, existingRefs, true
+}
+
+// transcribe turns a voice note into text. ok is false when it failed and
+// the failure was recorded; the reason never carries the transcript.
+func (d *DocumentProcessor) transcribe(ctx context.Context, job *models.DocumentJob, audio []byte, log *ingest.ExtractionLog) ([]byte, bool) {
+	if d.transcriber == nil {
+		log.ErrorMessage = "voice note: no transcriber configured (TRANSCRIBE_BASE_URL)"
+		d.recordFailure(ctx, *log)
+		return nil, false
+	}
+	text, err := d.transcriber.Transcribe(ctx, job.TenantID, audio, job.MimeType)
+	if err != nil {
+		log.ErrorMessage = "transcription failed: " + err.Error()
+		d.recordFailure(ctx, *log)
+		logger.WarnCtx(ctx, "transcription failed", zap.String("tenant_id", job.TenantID),
+			zap.String("source_id", job.SourceID), zap.Error(err))
+		return nil, false
+	}
+	if strings.TrimSpace(text) == "" {
+		log.ErrorMessage = "transcription found no speech"
+		d.recordFailure(ctx, *log)
+		return nil, false
+	}
+	return []byte(text), true
 }
 
 // replayed reports the stored outcome of a document processed earlier
@@ -371,6 +415,8 @@ func (d *DocumentProcessor) classify(ctx context.Context, job *models.DocumentJo
 		return clinical.SourceVoiceNote
 	case mime == "application/json" || mime == "application/fhir+json":
 		return clinical.SourceFHIRBundle
+	case hl7v2.IsMIME(mime) || (mime == "text/plain" && hl7v2.Looks(data)):
+		return clinical.SourceHL7v2
 	}
 
 	resp, err := d.provider.Generate(ctx, &ai.GenerateRequest{

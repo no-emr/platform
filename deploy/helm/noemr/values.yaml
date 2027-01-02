@@ -39,6 +39,7 @@ secrets:
     admin_tokens: ADMIN_TOKENS
     claude_api_key: CLAUDE_API_KEY
     openai_api_key: OPENAI_API_KEY
+    transcribe_api_key: TRANSCRIBE_API_KEY
     mcp_tokens: MCP_TOKENS
   # Used only when existingSecret is empty
   values: {}

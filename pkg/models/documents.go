@@ -32,7 +32,7 @@ type DocumentJob struct {
 	SizeBytes int64 `json:"size_bytes"`
 
 	// DocumentType is an optional hint (prescription_image, lab_pdf,
-	// clinical_note, voice_note, fhir_bundle) that skips classification
+	// clinical_note, voice_note, fhir_bundle, hl7v2) that skips classification
 	DocumentType string `json:"document_type,omitempty"`
 
 	// Note is optional text sent with the document (a caption); it is given to

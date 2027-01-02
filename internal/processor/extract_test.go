@@ -226,10 +226,11 @@ func TestDocument_AlreadyProcessedReplays(t *testing.T) {
 func TestDocument_AudioSkipsClassifier(t *testing.T) {
 	provider := &fakeProvider{extract: `{"facts":[]}`}
 	sources := &fakeSources{}
-	d := newTestExtractor(t, provider, sources, &fakeWriter{})
+	d := newTestExtractor(t, provider, sources, &fakeWriter{}).WithTranscriber(&fakeTranscriber{text: "no change"})
 	job := docJob()
 	job.MimeType = "audio/ogg"
 
+	// One model call: the extraction, with no classifier before it
 	if _, err := d.Process(context.Background(), job, []byte("ogg")); err != nil {
 		t.Fatal(err)
 	}

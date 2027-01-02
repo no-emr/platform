@@ -44,6 +44,7 @@ var documentNoun = map[string]string{
 	SourceVoiceNote:         "your voice note",
 	SourceUserText:          "your message",
 	SourceFHIRBundle:        "this record",
+	SourceHL7v2:             "this message",
 }
 
 // DocumentSummary renders the plain-text summary of one document from the

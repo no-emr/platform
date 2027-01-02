@@ -127,7 +127,7 @@ type Upload struct {
 	Data     []byte
 	MimeType string
 	// DocumentType is an optional hint: prescription_image, lab_pdf,
-	// clinical_note, voice_note, fhir_bundle
+	// clinical_note, voice_note, fhir_bundle, hl7v2
 	DocumentType string
 	// Note is optional text sent with the document (a caption)
 	Note string

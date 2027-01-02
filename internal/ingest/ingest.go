@@ -28,6 +28,7 @@ const (
 	DocVoiceNote         = "voice_note"
 	DocUserText          = "user_text"
 	DocFHIRBundle        = "fhir_bundle"
+	DocHL7v2             = "hl7v2"
 	DocAPIEntry          = "api_entry"
 	DocAgentEntry        = "agent_entry"
 	DocUnknown           = "unknown"

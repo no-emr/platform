@@ -15,6 +15,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/no-emr/platform/internal/clinical"
+	"github.com/no-emr/platform/internal/hl7v2"
 	"github.com/no-emr/platform/internal/inbox"
 	"github.com/no-emr/platform/internal/ingest"
 	"github.com/no-emr/platform/pkg/bus"
@@ -28,7 +29,7 @@ const apiChannel models.ChannelType = "api"
 // documentHints are the accepted document_type values for uploads
 var documentHints = map[string]bool{
 	clinical.SourcePrescriptionImage: true, clinical.SourceLabPDF: true, clinical.SourceClinicalNote: true,
-	clinical.SourceVoiceNote: true, clinical.SourceFHIRBundle: true,
+	clinical.SourceVoiceNote: true, clinical.SourceFHIRBundle: true, clinical.SourceHL7v2: true,
 }
 
 // IdentifierRequest is one patient identifier
@@ -329,7 +330,7 @@ func (s *Server) readUpload(c *gin.Context) (*upload, error) {
 		mimeType, _, _ = mime.ParseMediaType(http.DetectContentType(data))
 	}
 	if !acceptedMIME(mimeType) {
-		return nil, fmt.Errorf("unsupported content type %q (images, PDF, audio, JSON or plain text)", mimeType)
+		return nil, fmt.Errorf("unsupported content type %q (images, PDF, audio, JSON, HL7 v2 or plain text)", mimeType)
 	}
 	if documentType != "" && !documentHints[documentType] {
 		return nil, fmt.Errorf("document_type must be one of prescription_image, lab_pdf, clinical_note, voice_note, fhir_bundle")
@@ -348,7 +349,7 @@ func (s *Server) readUpload(c *gin.Context) (*upload, error) {
 
 func acceptedMIME(m string) bool {
 	return strings.HasPrefix(m, "image/") || strings.HasPrefix(m, "audio/") || m == "application/pdf" ||
-		m == "application/json" || m == "application/fhir+json" || m == "text/plain"
+		m == "application/json" || m == "application/fhir+json" || m == "text/plain" || hl7v2.IsMIME(m)
 }
 
 // FactsRequest submits structured canonical facts

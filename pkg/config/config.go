@@ -158,6 +158,13 @@ type AIConfig struct {
 
 	// Max tokens for responses
 	MaxTokens int
+
+	// Voice notes: an OpenAI-compatible /audio/transcriptions server. Empty
+	// TranscribeBaseURL means voice notes are not read.
+	TranscribeBaseURL string
+	TranscribeAPIKey  string
+	TranscribeModel   string
+	TranscribePrompt  string
 }
 
 // StorageConfig selects where raw source bytes are stored. Every object is
@@ -511,6 +518,11 @@ func loadAIConfig() AIConfig {
 		OpenAIModel:      getEnv("OPENAI_MODEL", ""),
 		Timeout:          getEnvAsDuration("AI_TIMEOUT", 180*time.Second),
 		MaxTokens:        getEnvAsInt("AI_MAX_TOKENS", 1024),
+
+		TranscribeBaseURL: getEnv("TRANSCRIBE_BASE_URL", ""),
+		TranscribeAPIKey:  getEnv("TRANSCRIBE_API_KEY", ""),
+		TranscribeModel:   getEnv("TRANSCRIBE_MODEL", "whisper-1"),
+		TranscribePrompt:  getEnv("TRANSCRIBE_PROMPT", ""),
 	}
 }
 

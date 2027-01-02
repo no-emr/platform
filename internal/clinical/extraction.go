@@ -16,6 +16,7 @@ const (
 	SourceVoiceNote         = "voice_note"
 	SourceUserText          = "user_text"
 	SourceFHIRBundle        = "fhir_bundle"
+	SourceHL7v2             = "hl7v2"
 	SourceUnknown           = "unknown"
 )
 
@@ -33,7 +34,7 @@ func NormalizeSourceType(s string) string {
 		return canonical
 	}
 	switch s {
-	case SourcePrescriptionImage, SourceClinicalNote, SourceLabPDF, SourceVoiceNote, SourceUserText, SourceFHIRBundle:
+	case SourcePrescriptionImage, SourceClinicalNote, SourceLabPDF, SourceVoiceNote, SourceUserText, SourceFHIRBundle, SourceHL7v2:
 		return s
 	}
 	return SourceUnknown
