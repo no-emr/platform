@@ -1,0 +1,9 @@
+apiVersion: v2
+name: noemr
+description: NoEMR platform - a patient-owned clinical record (API, MCP server, processor, dispatcher)
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+home: https://github.com/no-emr/platform
+sources: [https://github.com/no-emr/platform]
+keywords: [health, fhir, mcp, clinical-facts]

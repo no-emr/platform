@@ -185,7 +185,7 @@ bin/noemr summary $REC
 
 **Delete a record.** `bin/noemr delete --yes $REC` locks it at once; it is erased after the window (72 hours locally) unless `bin/noemr cancel-delete $REC` runs first. Each person owns at most one record: to try again, sign in under another name.
 
-**Sign-in.** The local issuer signs in any name for an hour (`$NOEMR_SIGNIN_URL/token?name=...`). It refuses to run unless `ENVIRONMENT=local` and listens on `127.0.0.1` only. A real host lists its OpenID Connect providers in `NOEMR_OIDC_ISSUERS`.
+**Sign-in.** The local issuer signs in any name for an hour (`$NOEMR_SIGNIN_URL/token?name=...`). It refuses to run unless `ENVIRONMENT=local` and listens on `127.0.0.1` only. A real host lists its OpenID Connect providers in `NOEMR_OIDC_ISSUERS` ([sign-in](docs/deploy/SIGN_IN.md)).
 
 **Demo records.** `scripts/bootstrap-clinic.sh` reuses the demo record and does not add its facts twice. `--new` creates another and points `.dev/clinic.env` at it; run the `source` line again afterwards. `--org-type clinic` creates a provider that holds many patients.
 
@@ -197,6 +197,10 @@ bin/noemr summary $REC
 
 More: [local testing](docs/testing/LOCAL_TESTING.md), [the command line](docs/cli.md), [contributing](CONTRIBUTING.md).
 
+## Deploying it
+
+[deploy/](deploy/README.md) has Docker Compose for one host (Caddy for TLS, secrets as files), a Helm chart for any Kubernetes, and Terraform for the key, bucket, pod identity and database on AWS and Google Cloud. Images for each release are at `ghcr.io/no-emr/platform-<service>`. Sign-in on a real host: [SIGN_IN.md](docs/deploy/SIGN_IN.md).
+
 ## Project status
 
 Early release: the core of a patient-owned record works end to end today. The [design](docs/design.md) describes where it is going.
@@ -207,20 +211,22 @@ Early release: the core of a patient-owned record works end to end today. The [d
 |---|---|
 | Record | Facts with full history and original wording, tags and links, encryption of documents, identifiers and fact details |
 | Intake | Photos, PDFs and FHIR R4 bundles to facts; sender labels, an inbox for unknown senders, a wrong-person check, reviews |
-| Ownership | Sign-in (OpenID Connect), grants, custodians and claiming, an access log, visit summaries, share links, export, import, deletion |
+| Ownership | Sign-in (OpenID Connect), grants, custodians and claiming, an access log, visit summaries, share links with a browser viewer, export, import, deletion |
 | Interfaces | REST API with OpenAPI, MCP server, events and webhooks, Go client, `noemr` command line, a FHIR R4 view |
-| Running it | PostgreSQL only (message bus included; Kafka optional), Claude or any OpenAI-compatible model |
+| Running it | PostgreSQL only (message bus included; Kafka optional), Claude or any OpenAI-compatible model, originals on disk, S3 or Cloud Storage, keys local or in AWS KMS or Cloud KMS |
+| Deploying | Release images, Docker Compose for one host, a Helm chart, Terraform for AWS and Google Cloud ([deploy](deploy/README.md)) |
 
 **Good places to contribute**
 
-Python and TypeScript SDKs · S3-compatible storage · a cloud key service (KMS) · HL7 and Apple Health mapping · a viewer page for share links · inviting a grantee by email · handing a child's record over at adulthood · voice notes
+Python and TypeScript SDKs · Azure Blob Storage and Key Vault · HL7 and Apple Health mapping · inviting a grantee by email · handing a child's record over at adulthood · voice notes
 
 **Know before you rely on it**
 
 - Extraction accuracy on real documents is not measured; 31 made-up documents catch regressions.
 - Tag-to-code mappings (ICD-11, ATC, LOINC) are unverified.
 - The FHIR R4 view is checked with the HL7 validator against base R4 only, not against the International Patient Summary or other profiles.
-- The master key is read from an environment variable; keep it in a secret manager until a KMS adapter exists.
+- With `VAULT_PROVIDER=local` the master key is a setting: mount it from a secret manager (`VAULT_LOCAL_KEK_FILE`) or hold it in AWS KMS or Cloud KMS instead ([encryption](docs/security/ENCRYPTION.md#5-the-key-encryption-key)).
+- The deploy files are checked in CI (chart rendering, schemas, Terraform validation) but have not been run against a live EKS or GKE cluster.
 
 ## Repository layout
 
@@ -232,6 +238,7 @@ ontology/            canonical-tags.md (edit this) and tags.json (generated)
 prompts/             extraction: one prompt per document type, with examples; tagging: structured records
 migrations/          database schema, forward-only SQL
 scripts/             local start, demo data, checks
+deploy/              Compose for one host, Helm chart, Terraform for AWS and Google Cloud
 tests/integration/   tests against PostgreSQL
 tests/eval/          made-up documents with known answers
 docs/                reference documentation

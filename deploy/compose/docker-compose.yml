@@ -1,0 +1,113 @@
+# NoEMR platform on one host, for production. Not the development stack
+# (that is the docker-compose.yml at the repository root).
+#
+# - PostgreSQL is yours: a managed database (RDS, Cloud SQL, Azure) or your
+#   own server, reached by DATABASE_URL.
+# - Secrets are files in ./secrets, mounted read-only and read through the
+#   *_FILE settings; nothing secret is in the environment or this file.
+# - Caddy terminates TLS with a certificate it obtains for API_HOST and
+#   MCP_HOST, and is the only service with published ports.
+#
+#   cp env.example .env && edit .env
+#   ./init-secrets.sh                 # writes ./secrets (run once; back them up)
+#   docker compose up -d
+#
+# See README.md in this directory.
+
+x-service: &service
+  restart: unless-stopped
+  env_file: .env
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  tmpfs: [/tmp]
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-secrets: &secrets
+  environment: &secret-env
+    DATABASE_URL_FILE: /run/secrets/database_url
+    VAULT_LOCAL_KEK_FILE: /run/secrets/vault_local_kek
+  secrets: [database_url, vault_local_kek]
+
+services:
+  migrate:
+    <<: [*service, *secrets]
+    image: ${NOEMR_REGISTRY:-ghcr.io/no-emr}/platform-migrate:${NOEMR_VERSION:?set NOEMR_VERSION in .env}
+    command: ["up"]
+    restart: "no"
+    environment:
+      <<: *secret-env
+      SERVICE_NAME: migrate
+
+  api:
+    <<: [*service, *secrets]
+    image: ${NOEMR_REGISTRY:-ghcr.io/no-emr}/platform-api:${NOEMR_VERSION}
+    environment:
+      <<: *secret-env
+      SERVICE_NAME: api
+      API_PORT: "8086"
+      ADMIN_TOKENS_FILE: /run/secrets/admin_tokens
+    secrets: [database_url, vault_local_kek, admin_tokens]
+    volumes: [sources:/data/sources]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  mcp-server:
+    <<: [*service, *secrets]
+    image: ${NOEMR_REGISTRY:-ghcr.io/no-emr}/platform-mcp-server:${NOEMR_VERSION}
+    environment:
+      <<: *secret-env
+      SERVICE_NAME: mcp-server
+      MCP_PORT: "8085"
+      NOEMR_MCP_PUBLIC_URL: https://${MCP_HOST}/mcp
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  processor:
+    <<: [*service, *secrets]
+    image: ${NOEMR_REGISTRY:-ghcr.io/no-emr}/platform-processor:${NOEMR_VERSION}
+    environment:
+      <<: *secret-env
+      SERVICE_NAME: processor
+      CLAUDE_API_KEY_FILE: /run/secrets/claude_api_key
+    secrets: [database_url, vault_local_kek, claude_api_key]
+    volumes: [sources:/data/sources]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  dispatcher:
+    <<: [*service, *secrets]
+    image: ${NOEMR_REGISTRY:-ghcr.io/no-emr}/platform-dispatcher:${NOEMR_VERSION}
+    environment:
+      <<: *secret-env
+      SERVICE_NAME: dispatcher
+    volumes: [sources:/data/sources]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      API_HOST: ${API_HOST:?set API_HOST in .env}
+      MCP_HOST: ${MCP_HOST:?set MCP_HOST in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [api, mcp-server]
+
+secrets:
+  database_url: { file: ./secrets/database_url }
+  vault_local_kek: { file: ./secrets/vault_local_kek }
+  admin_tokens: { file: ./secrets/admin_tokens }
+  claude_api_key: { file: ./secrets/claude_api_key }
+
+volumes:
+  # Stored originals, sealed by the vault. With STORAGE_BACKEND=s3 or gcs it stays empty.
+  sources:
+  caddy-data:
+  caddy-config:

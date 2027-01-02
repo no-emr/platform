@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strconv"
 	"strings"
@@ -239,8 +241,18 @@ type APIConfig struct {
 }
 
 // Load loads configuration from environment variables
-func Load() (*Config, error) {
-	cfg := &Config{
+func Load() (cfg *Config, err error) {
+	// An unreadable *_FILE setting stops loading (see lookup)
+	defer func() {
+		if r := recover(); r != nil {
+			msg, ok := r.(fileError)
+			if !ok {
+				panic(r)
+			}
+			cfg, err = nil, errors.New(string(msg))
+		}
+	}()
+	cfg = &Config{
 		Environment: getEnv("ENVIRONMENT", "development"),
 		Service:     loadServiceConfig(),
 		Bus:         loadBusConfig(),
@@ -504,15 +516,39 @@ func loadAIConfig() AIConfig {
 
 // Environment variable helper functions
 
-func getEnv(key, defaultValue string) string {
+type fileError string
+
+// lookup reads a setting from key or, when key is unset, from the file named
+// by key_FILE (Docker and Kubernetes secrets mounted as files). A missing
+// file leaves the setting unset; a file that exists but cannot be read is a
+// startup error.
+func lookup(key string) string {
 	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	path := os.Getenv(key + "_FILE")
+	if path == "" {
+		return ""
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "" // a secret that was not provided, such as an unused model's key
+	}
+	if err != nil {
+		panic(fileError(fmt.Sprintf("config: %s_FILE: %v", key, err)))
+	}
+	return strings.TrimRight(string(data), "\r\n")
+}
+
+func getEnv(key, defaultValue string) string {
+	if value := lookup(key); value != "" {
 		return value
 	}
 	return defaultValue
 }
 
 func getEnvAsInt(key string, defaultValue int) int {
-	valueStr := os.Getenv(key)
+	valueStr := lookup(key)
 	if valueStr == "" {
 		return defaultValue
 	}
@@ -526,7 +562,7 @@ func getEnvAsInt(key string, defaultValue int) int {
 }
 
 func getEnvAsBool(key string, defaultValue bool) bool {
-	valueStr := os.Getenv(key)
+	valueStr := lookup(key)
 	if valueStr == "" {
 		return defaultValue
 	}
@@ -540,7 +576,7 @@ func getEnvAsBool(key string, defaultValue bool) bool {
 }
 
 func getEnvAsDuration(key string, defaultValue time.Duration) time.Duration {
-	valueStr := os.Getenv(key)
+	valueStr := lookup(key)
 	if valueStr == "" {
 		return defaultValue
 	}
@@ -554,7 +590,7 @@ func getEnvAsDuration(key string, defaultValue time.Duration) time.Duration {
 }
 
 func getEnvAsSlice(key string, defaultValue []string) []string {
-	valueStr := os.Getenv(key)
+	valueStr := lookup(key)
 	if valueStr == "" {
 		return defaultValue
 	}

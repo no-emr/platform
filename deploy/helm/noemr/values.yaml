@@ -1,0 +1,139 @@
+# NoEMR platform. PostgreSQL is external (RDS, Cloud SQL, your own): this
+# chart does not run a database. See deploy/README.md.
+
+image:
+  registry: ghcr.io/no-emr
+  # Defaults to the chart's appVersion
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Settings every service gets, as environment variables
+# (docs and the full list: .env.example)
+config:
+  ENVIRONMENT: production
+  BUS_PROVIDER: postgres
+  # Sign-in: "issuer_url|audience", comma-separated (docs/deploy/SIGN_IN.md)
+  NOEMR_OIDC_ISSUERS: ""
+  VAULT_PROVIDER: local
+  VAULT_DEFAULT_KEK: local://platform
+  # file needs one replica of each service and a volume; use s3 or gcs to scale
+  STORAGE_BACKEND: file
+  STORAGE_DIR: /data/sources
+  STORAGE_BUCKET: ""
+  AI_PRIMARY_PROVIDER: claude
+  CLAUDE_MODEL: claude-opus-5-5
+  WEBHOOK_ALLOW_PRIVATE: "false"
+  NOEMR_DELETION_WINDOW: 72h
+
+# Secrets, mounted as files and read through *_FILE settings. Name a Secret
+# you manage (External Secrets, Sealed Secrets, the cloud's secret store
+# CSI driver) with existingSecret, or let the chart create one from values
+# (not for production: values end up in the release history).
+secrets:
+  existingSecret: ""
+  # Keys expected in the Secret, and the setting each one fills
+  keys:
+    database_url: DATABASE_URL
+    vault_local_kek: VAULT_LOCAL_KEK
+    admin_tokens: ADMIN_TOKENS
+    claude_api_key: CLAUDE_API_KEY
+    openai_api_key: OPENAI_API_KEY
+    mcp_tokens: MCP_TOKENS
+  # Used only when existingSecret is empty
+  values: {}
+  #   database_url: postgres://user:pass@host:5432/noemr?sslmode=verify-full
+  #   vault_local_kek: <openssl rand -base64 32>
+  #   admin_tokens: <sha256 hex of the operator token: api hash-token TOKEN>
+  # database_url: every service and the migration connect as the database
+  # owner; row-level security applies because each tenant transaction runs
+  # as noemr_app (SET LOCAL ROLE), which the first migration creates
+
+serviceAccount:
+  create: true
+  name: ""
+  # IRSA / EKS Pod Identity: eks.amazonaws.com/role-arn
+  # GKE Workload Identity: iam.gke.io/gcp-service-account
+  annotations: {}
+
+api:
+  replicas: 2
+  port: 8086
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+  env: {}
+mcpServer:
+  enabled: true
+  replicas: 2
+  port: 8085
+  # The MCP endpoint as clients reach it (https://mcp.example.org/mcp), for OAuth metadata
+  publicUrl: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+  env: {}
+processor:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  env: {}
+dispatcher:
+  # One is enough: the outbox relay publishes from one replica at a time
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  env: {}
+migrate:
+  # A Job before every install and upgrade
+  enabled: true
+  backoffLimit: 2
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+# Only with STORAGE_BACKEND=file
+persistence:
+  size: 20Gi
+  storageClass: ""
+  # ReadWriteMany lets api, processor and dispatcher share it; with
+  # ReadWriteOnce every service must land on one node
+  accessMode: ReadWriteMany
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # The share viewer is served by the API at /s/<id>: keep the API on HTTPS
+  api:
+    host: api.example.org
+  mcp:
+    host: mcp.example.org
+  tls: []
+  #  - secretName: noemr-tls
+  #    hosts: [api.example.org, mcp.example.org]
+
+networkPolicy:
+  enabled: true
+  # Where ingress traffic to the api and mcp-server comes from (your ingress controller's namespace)
+  ingressFrom:
+    - namespaceSelector: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile: { type: RuntimeDefault }
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+
+podDisruptionBudget:
+  enabled: true
+nodeSelector: {}
+tolerations: []
+affinity: {}

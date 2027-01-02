@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -349,5 +350,34 @@ func TestGetEnvAsSlice(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSettingsFromFiles(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/kek"
+	if err := os.WriteFile(path, []byte("c2VjcmV0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VAULT_LOCAL_KEK", "")
+	t.Setenv("VAULT_LOCAL_KEK_FILE", path)
+	t.Setenv("ADMIN_TOKENS_FILE", path)
+	if got := getEnv("VAULT_LOCAL_KEK", ""); got != "c2VjcmV0" {
+		t.Errorf("from file = %q", got)
+	}
+	if got := getEnvAsSlice("ADMIN_TOKENS", nil); len(got) != 1 || got[0] != "c2VjcmV0" {
+		t.Errorf("slice from file = %v", got)
+	}
+	t.Setenv("VAULT_LOCAL_KEK", "direct")
+	if got := getEnv("VAULT_LOCAL_KEK", ""); got != "direct" {
+		t.Errorf("the variable should win over the file: %q", got)
+	}
+	t.Setenv("CLAUDE_API_KEY_FILE", dir+"/missing")
+	if got := getEnv("CLAUDE_API_KEY", "none"); got != "none" {
+		t.Errorf("a missing file = %q, want the default", got)
+	}
+	t.Setenv("CLAUDE_API_KEY_FILE", dir) // a directory: exists, cannot be read
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "CLAUDE_API_KEY_FILE") {
+		t.Errorf("an unreadable _FILE = %v", err)
 	}
 }

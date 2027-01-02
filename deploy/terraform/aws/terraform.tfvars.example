@@ -1,0 +1,9 @@
+region                = "eu-west-1"
+eks_oidc_provider_arn = "arn:aws:iam::111122223333:oidc-provider/oidc.eks.eu-west-1.amazonaws.com/id/EXAMPLE"
+eks_oidc_issuer       = "oidc.eks.eu-west-1.amazonaws.com/id/EXAMPLE"
+namespace             = "noemr"
+service_account       = "noemr"
+
+vpc_id                       = "vpc-0123456789abcdef0"
+db_subnet_ids                = ["subnet-aaaa", "subnet-bbbb"]
+db_client_security_group_ids = ["sg-0123456789abcdef0"]

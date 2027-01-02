@@ -21,7 +21,7 @@ GOFMT := $(GOCMD) fmt
 
 .DEFAULT_GOAL := help
 
-.PHONY: help fhir-validate test-cloud
+.PHONY: help fhir-validate test-cloud check-deploy
 help: ## Display this help screen
 	@grep -E '^[a-zA-Z_%-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-24s\033[0m %s\n", $$1, $$2}'
 
@@ -104,6 +104,9 @@ test-coverage: test ## Run tests with an HTML coverage report
 .PHONY: test-integration
 test-cloud: ## Test S3, Cloud Storage and AWS KMS against emulators in Docker (scripts/test-cloud.sh)
 	@scripts/test-cloud.sh
+
+check-deploy: ## Render and check the Helm chart, Terraform and production Compose (scripts/check-deploy.sh)
+	@scripts/check-deploy.sh
 
 test-integration: ## Run integration tests (NOEMR_TEST_DATABASE_URL); the bus test uses NOEMR_TEST_BUS, postgres by default
 	NOEMR_TEST_BUS=$${NOEMR_TEST_BUS:-postgres} $(GOTEST) -count=1 -tags=integration ./tests/integration/...

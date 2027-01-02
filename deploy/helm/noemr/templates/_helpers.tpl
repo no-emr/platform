@@ -1,0 +1,66 @@
+{{- define "noemr.name" -}}noemr{{- end -}}
+
+{{- define "noemr.fullname" -}}
+{{- if contains "noemr" .Release.Name -}}{{ .Release.Name | trunc 50 | trimSuffix "-" }}{{- else -}}{{ printf "%s-noemr" .Release.Name | trunc 50 | trimSuffix "-" }}{{- end -}}
+{{- end -}}
+
+{{- define "noemr.labels" -}}
+app.kubernetes.io/name: noemr
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+{{- end -}}
+
+{{- define "noemr.selector" -}}
+app.kubernetes.io/name: noemr
+app.kubernetes.io/instance: {{ .root.Release.Name }}
+app.kubernetes.io/component: {{ .component }}
+{{- end -}}
+
+{{- define "noemr.image" -}}
+{{ .root.Values.image.registry }}/platform-{{ .service }}:{{ .root.Values.image.tag | default .root.Chart.AppVersion }}
+{{- end -}}
+
+{{- define "noemr.serviceAccount" -}}
+{{- if .Values.serviceAccount.create -}}{{ default (include "noemr.fullname" .) .Values.serviceAccount.name }}{{- else -}}{{ default "default" .Values.serviceAccount.name }}{{- end -}}
+{{- end -}}
+
+{{- define "noemr.secretName" -}}
+{{- default (printf "%s-secrets" (include "noemr.fullname" .)) .Values.secrets.existingSecret -}}
+{{- end -}}
+
+{{- define "noemr.fileStorage" -}}
+{{- if eq (.Values.config.STORAGE_BACKEND | default "file") "file" -}}true{{- end -}}
+{{- end -}}
+
+{{/* Checks that stop an install that cannot work */}}
+{{- define "noemr.validate" -}}
+{{- if and (not .Values.secrets.existingSecret) (not .Values.secrets.values.database_url) -}}
+{{- fail "set secrets.existingSecret, or secrets.values.database_url for a trial install" -}}
+{{- end -}}
+{{- if and (eq .Values.config.VAULT_PROVIDER "local") (not .Values.secrets.existingSecret) (not .Values.secrets.values.vault_local_kek) -}}
+{{- fail "VAULT_PROVIDER=local needs vault_local_kek in the Secret" -}}
+{{- end -}}
+{{- if and (include "noemr.fileStorage" .) (eq .Values.persistence.accessMode "ReadWriteOnce") (or (gt (int .Values.api.replicas) 1) (gt (int .Values.processor.replicas) 1)) -}}
+{{- fail "STORAGE_BACKEND=file with a ReadWriteOnce volume allows one replica per service: use s3 or gcs, or a ReadWriteMany volume" -}}
+{{- end -}}
+{{- if and (not (include "noemr.fileStorage" .)) (not .Values.config.STORAGE_BUCKET) -}}
+{{- fail "STORAGE_BACKEND s3 or gcs needs config.STORAGE_BUCKET" -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Secret files: mounted at /run/secrets, read through <SETTING>_FILE */}}
+{{- define "noemr.secretEnv" -}}
+{{- range $key, $setting := .Values.secrets.keys }}
+- name: {{ $setting }}_FILE
+  value: /run/secrets/{{ $key }}
+{{- end }}
+{{- end -}}
+
+{{- define "noemr.secretVolume" -}}
+- name: secrets
+  secret:
+    secretName: {{ include "noemr.secretName" . }}
+    defaultMode: 0440
+{{- end -}}

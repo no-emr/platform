@@ -77,6 +77,16 @@ jobs:
           NOEMR_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/noemr_test?sslmode=disable
         run: scripts/test-cloud.sh
 
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Helm chart, Terraform and production Compose
+        run: scripts/check-deploy.sh
+
   fhir:
     runs-on: ubuntu-latest
     steps:

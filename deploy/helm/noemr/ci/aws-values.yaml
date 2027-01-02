@@ -1,0 +1,16 @@
+# Used by CI to render the chart as on EKS (deploy/terraform/aws outputs these)
+secrets:
+  existingSecret: noemr-secrets
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/noemr
+config:
+  VAULT_PROVIDER: awskms
+  VAULT_DEFAULT_KEK: awskms://arn:aws:kms:eu-west-1:111122223333:key/11111111-2222-3333-4444-555555555555
+  STORAGE_BACKEND: s3
+  STORAGE_BUCKET: noemr-sources
+  STORAGE_S3_REGION: eu-west-1
+  NOEMR_OIDC_ISSUERS: https://auth.example.org|noemr
+ingress:
+  enabled: true
+  className: alb

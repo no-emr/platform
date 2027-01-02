@@ -1,0 +1,126 @@
+{{- $root := . -}}
+{{- $components := list
+  (dict "name" "api" "service" "api" "values" .Values.api "port" .Values.api.port "portEnv" "API_PORT" "files" true "enabled" true)
+  (dict "name" "mcp-server" "service" "mcp-server" "values" .Values.mcpServer "port" .Values.mcpServer.port "portEnv" "MCP_PORT" "files" false "enabled" .Values.mcpServer.enabled)
+  (dict "name" "processor" "service" "processor" "values" .Values.processor "port" 0 "files" true "enabled" true)
+  (dict "name" "dispatcher" "service" "dispatcher" "values" .Values.dispatcher "port" 0 "files" true "enabled" true)
+-}}
+{{- range $c := $components }}
+{{- if $c.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "noemr.fullname" $root }}-{{ $c.name }}
+  labels:
+    {{- include "noemr.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $c.name }}
+spec:
+  replicas: {{ $c.values.replicas }}
+  selector:
+    matchLabels: {{- include "noemr.selector" (dict "root" $root "component" $c.name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "noemr.labels" $root | nindent 8 }}
+        app.kubernetes.io/component: {{ $c.name }}
+      annotations:
+        checksum/config: {{ toJson $root.Values.config | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "noemr.serviceAccount" $root }}
+      automountServiceAccountToken: false
+      {{- with $root.Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- toYaml $root.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ $c.name }}
+          image: {{ include "noemr.image" (dict "root" $root "service" $c.service) }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          securityContext: {{- toYaml $root.Values.securityContext | nindent 12 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "noemr.fullname" $root }}-config
+          env:
+            - name: SERVICE_NAME
+              value: {{ $c.name }}
+            {{- if $c.port }}
+            - name: {{ $c.portEnv }}
+              value: {{ $c.port | quote }}
+            {{- end }}
+            {{- if and (eq $c.name "mcp-server") $root.Values.mcpServer.publicUrl }}
+            - name: NOEMR_MCP_PUBLIC_URL
+              value: {{ $root.Values.mcpServer.publicUrl | quote }}
+            {{- end }}
+            {{- include "noemr.secretEnv" $root | trim | nindent 12 }}
+            {{- range $k, $v := $c.values.env }}
+            - name: {{ $k }}
+              value: {{ $v | toString | quote }}
+            {{- end }}
+          {{- if $c.port }}
+          ports:
+            - name: http
+              containerPort: {{ $c.port }}
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          {{- end }}
+          resources: {{- toYaml $c.values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+            {{- if and $c.files (include "noemr.fileStorage" $root) }}
+            - { name: sources, mountPath: {{ $root.Values.config.STORAGE_DIR | default "/data/sources" }} }
+            {{- end }}
+      volumes:
+        {{- include "noemr.secretVolume" $root | nindent 8 }}
+        - name: tmp
+          emptyDir: {}
+        {{- if and $c.files (include "noemr.fileStorage" $root) }}
+        - name: sources
+          persistentVolumeClaim:
+            claimName: {{ include "noemr.fullname" $root }}-sources
+        {{- end }}
+      {{- with $root.Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $root.Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $root.Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- if $c.port }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "noemr.fullname" $root }}-{{ $c.name }}
+  labels:
+    {{- include "noemr.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $c.name }}
+spec:
+  selector: {{- include "noemr.selector" (dict "root" $root "component" $c.name) | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $c.port }}
+      targetPort: http
+{{- end }}
+{{- if and $root.Values.podDisruptionBudget.enabled (gt (int $c.values.replicas) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "noemr.fullname" $root }}-{{ $c.name }}
+  labels: {{- include "noemr.labels" $root | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {{- include "noemr.selector" (dict "root" $root "component" $c.name) | nindent 6 }}
+{{- end }}
+{{- end }}
+{{- end }}

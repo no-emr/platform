@@ -1,0 +1,32 @@
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	# Request logs carry no query strings or bodies; the share viewer's key
+	# is in the fragment, which browsers never send
+	log {
+		output stdout
+		format filter {
+			request>uri query {
+				delete *
+			}
+			request>headers>Authorization delete
+			request>headers>Cookie delete
+		}
+	}
+}
+
+{$API_HOST} {
+	import common
+	reverse_proxy api:8086
+}
+
+{$MCP_HOST} {
+	import common
+	reverse_proxy mcp-server:8085 {
+		flush_interval -1
+	}
+}
