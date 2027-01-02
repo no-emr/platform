@@ -35,6 +35,18 @@ environment when a task starts; the task definition holds only the ARNs.
 Every deployment checks sign-in the same way. A token from a listed issuer
 only identifies the caller; a grant in NoEMR decides which record it
 reaches, on every request, and PostgreSQL's row-level security enforces it.
+Before anyone signs in, three things are in place: the provider, the
+issuer list (`oidc_issuers`), and the database roles and tables. Every
+deploy creates those before the services change: on Cloud Run and ECS the
+`db-setup` step makes the roles and `migrate` the tables; on Compose
+`migrate` does both.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/signin-setup-dark.svg">
+  <img alt="What is in place before the first sign-in. A, the sign-in provider, once per project: on Google Cloud, Identity Platform with sign-in methods, a restricted browser API key, the app's domains, and a service account for a backend that signs in as itself; on AWS, a Cognito user pool, domain and app client. B, the deployment: oidc_issuers becomes NOEMR_OIDC_ISSUERS on the API and MCP server, one audience per issuer; at start they fetch each issuer's discovery document and keys and stop if one is unreachable. C, PostgreSQL, on every deploy: the noemr_app and noemr_eraser roles, created by the setup step on Cloud SQL and RDS and by the migrations on Compose; the migrations create principal, access_grant, grant_revocation and access_log with row-level security. Nothing about people is created in advance. At the first sign-in the principal is created, starting a record creates the organization, patient and owner grant, and the owner then grants others." src="../docs/assets/signin-setup-light.svg" width="100%">
+</picture>
+
+Then, on every request:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/signin-flow-dark.svg">

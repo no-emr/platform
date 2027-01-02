@@ -67,6 +67,16 @@ send is usually the **ID token**.
 
 ### Setting up the provider
 
+Three things are in place before anyone signs in: the provider, the
+deployment's issuer list, and the database roles and tables, which every
+deploy sets up before the services change. No person, record or grant is
+created in advance.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/signin-setup-dark.svg">
+  <img alt="What is in place before the first sign-in. A, the sign-in provider, once per project: on Google Cloud, Identity Platform with sign-in methods, a restricted browser API key, the app's domains, and a service account for a backend that signs in as itself; on AWS, a Cognito user pool, domain and app client. B, the deployment: oidc_issuers becomes NOEMR_OIDC_ISSUERS on the API and MCP server, one audience per issuer; at start they fetch each issuer's discovery document and keys and stop if one is unreachable. C, PostgreSQL, on every deploy: the noemr_app and noemr_eraser roles, created by the setup step on Cloud SQL and RDS and by the migrations on Compose; the migrations create principal, access_grant, grant_revocation and access_log with row-level security. Nothing about people is created in advance. At the first sign-in the principal is created, starting a record creates the organization, patient and owner grant, and the owner then grants others." src="assets/signin-setup-light.svg" width="100%">
+</picture>
+
 **Google Cloud, Identity Platform** (in the deployment's project, as an
 Owner):
 
