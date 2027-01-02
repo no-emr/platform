@@ -47,13 +47,18 @@ type WebhookConfig struct {
 
 // VaultConfig configures per-tenant encryption (pkg/vault)
 type VaultConfig struct {
-	// Provider wraps tenant keys: "local" (VAULT_LOCAL_KEK); a KMS-backed
-	// provider implements pkg/vault.KeyWrapper
+	// Provider holds the platform key: "local" (VAULT_LOCAL_KEK), "awskms"
+	// (AWS KMS) or "gcpkms" (Google Cloud KMS)
 	Provider string
-	// DefaultKEK is the platform key-encryption key URI, local://<name>
+	// DefaultKEK is the platform key-encryption key URI: local://<name>,
+	// awskms://<key ARN> or gcpkms://projects/.../cryptoKeys/<key>
 	DefaultKEK string
-	// LocalKEK is the base64 32-byte key for the local provider
+	// LocalKEK is the base64 32-byte local key. With a key service provider
+	// it is optional, kept only to unwrap keys wrapped before the move.
 	LocalKEK string
+	// AWSKMSEndpoint and GCPKMSEndpoint override the key service endpoints (tests)
+	AWSKMSEndpoint string
+	GCPKMSEndpoint string
 	// KeyCacheTTL bounds how long unwrapped tenant keys stay in memory
 	KeyCacheTTL time.Duration
 }
@@ -153,13 +158,28 @@ type AIConfig struct {
 	MaxTokens int
 }
 
-// StorageConfig selects where raw source bytes are stored
+// StorageConfig selects where raw source bytes are stored. Every object is
+// already sealed by the vault, whatever the backend.
 type StorageConfig struct {
-	// Backend: "file" (local disk); other backends implement pkg/storage.Store
+	// Backend: "file" (local disk, one host), "s3" (AWS S3 or an
+	// S3-compatible store) or "gcs" (Google Cloud Storage)
 	Backend string
 
 	// Dir is the root directory for the file backend
 	Dir string
+
+	// Bucket and Prefix locate objects for s3 and gcs
+	Bucket string
+	Prefix string
+
+	// S3Region, S3Endpoint (S3-compatible stores), S3PathStyle, and
+	// server-side encryption on top of the vault's (S3SSE "AES256" or
+	// "aws:kms" with S3SSEKMSKeyID)
+	S3Region      string
+	S3Endpoint    string
+	S3PathStyle   bool
+	S3SSE         string
+	S3SSEKMSKeyID string
 }
 
 // ClinicalConfig holds clinical data pipeline configuration
@@ -328,8 +348,16 @@ func (c *Config) ValidateVault() error {
 		if v.LocalKEK == "" || !strings.HasPrefix(v.DefaultKEK, "local://") {
 			return fmt.Errorf("the local vault provider needs VAULT_LOCAL_KEK and VAULT_DEFAULT_KEK=local://<name>")
 		}
+	case "awskms":
+		if !strings.HasPrefix(v.DefaultKEK, "awskms://arn:") {
+			return fmt.Errorf("the awskms vault provider needs VAULT_DEFAULT_KEK=awskms://<key or alias ARN>")
+		}
+	case "gcpkms":
+		if !strings.HasPrefix(v.DefaultKEK, "gcpkms://projects/") {
+			return fmt.Errorf("the gcpkms vault provider needs VAULT_DEFAULT_KEK=gcpkms://projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>")
+		}
 	default:
-		return fmt.Errorf("VAULT_PROVIDER must be local")
+		return fmt.Errorf("VAULT_PROVIDER must be local, awskms or gcpkms")
 	}
 	return nil
 }
@@ -390,6 +418,9 @@ func loadVaultConfig() VaultConfig {
 		DefaultKEK:  getEnv("VAULT_DEFAULT_KEK", ""),
 		LocalKEK:    getEnv("VAULT_LOCAL_KEK", ""),
 		KeyCacheTTL: getEnvAsDuration("VAULT_KEY_CACHE_TTL", 5*time.Minute),
+
+		AWSKMSEndpoint: getEnv("VAULT_AWS_KMS_ENDPOINT", ""),
+		GCPKMSEndpoint: getEnv("VAULT_GCP_KMS_ENDPOINT", ""),
 	}
 }
 
@@ -416,8 +447,15 @@ func loadTLSConfig(prefix string) TLSConfig {
 
 func loadStorageConfig() StorageConfig {
 	return StorageConfig{
-		Backend: getEnv("STORAGE_BACKEND", "file"),
-		Dir:     getEnv("STORAGE_DIR", "./data/sources"),
+		Backend:       getEnv("STORAGE_BACKEND", "file"),
+		Dir:           getEnv("STORAGE_DIR", "./data/sources"),
+		Bucket:        getEnv("STORAGE_BUCKET", ""),
+		Prefix:        getEnv("STORAGE_PREFIX", ""),
+		S3Region:      getEnv("STORAGE_S3_REGION", ""),
+		S3Endpoint:    getEnv("STORAGE_S3_ENDPOINT", ""),
+		S3PathStyle:   getEnvAsBool("STORAGE_S3_PATH_STYLE", false),
+		S3SSE:         getEnv("STORAGE_S3_SSE", ""),
+		S3SSEKMSKeyID: getEnv("STORAGE_S3_SSE_KMS_KEY_ID", ""),
 	}
 }
 

@@ -63,6 +63,18 @@ func walkPlatformFiles(t *testing.T, fn func(path string, file *ast.File, fset *
 // built on the platform, or any new library, fails the test until it is added
 // here, with its reason in the pull request.
 var directDependencies = []string{
+	// Object storage and key services (pkg/storage, pkg/vault): used only
+	// when STORAGE_BACKEND or VAULT_PROVIDER selects them
+	"cloud.google.com/go/kms",
+	"cloud.google.com/go/storage",
+	"github.com/aws/aws-sdk-go-v2",
+	"github.com/aws/aws-sdk-go-v2/config",
+	"github.com/aws/aws-sdk-go-v2/service/kms",
+	"github.com/aws/aws-sdk-go-v2/service/s3",
+	"github.com/aws/smithy-go",
+	"google.golang.org/api",
+	"google.golang.org/protobuf",
+
 	"github.com/anthropics/anthropic-sdk-go",
 	"github.com/coreos/go-oidc/v3",
 	"github.com/gin-gonic/gin",

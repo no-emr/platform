@@ -74,27 +74,47 @@ key-encryption key (KEK), used through a KeyWrapper
 
 ## 5. The key-encryption key
 
-The repository ships one key wrapper, `local`: AES-256-GCM under a 32-byte KEK read from the environment. `scripts/dev-up.sh` generates one into `.dev/env`.
+Three key wrappers ship, chosen by the KEK URI's scheme. Every service that handles tenant data needs the vault settings: api, processor, mcp-server, dispatcher, migrate.
+
+| `VAULT_PROVIDER` | `VAULT_DEFAULT_KEK` | The KEK lives in | Binding data goes in |
+|---|---|---|---|
+| `local` | `local://<name>` | `VAULT_LOCAL_KEK`, a base64 32-byte key in the services' environment | AES-256-GCM additional data |
+| `awskms` | `awskms://<key or alias ARN>` | AWS KMS; credentials from the AWS default chain (IRSA, EKS Pod Identity, an instance profile) | the encryption context `noemr_aad`, which CloudTrail logs and Decrypt requires |
+| `gcpkms` | `gcpkms://projects/<p>/locations/<l>/keyRings/<r>/cryptoKeys/<k>` | Google Cloud KMS; Application Default Credentials (GKE Workload Identity, a VM's service account) | the additional authenticated data, with CRC32C checked both ways |
 
 ```bash
+# Development (scripts/dev-up.sh generates this into .dev/env)
 VAULT_PROVIDER=local
-VAULT_DEFAULT_KEK=local://dev                  # the URI names the key; data keys are bound to it
+VAULT_DEFAULT_KEK=local://dev
 VAULT_LOCAL_KEK=$(openssl rand -base64 32)     # keep out of source control and images
+
+# AWS: the services' role needs kms:Encrypt and kms:Decrypt on the key
+VAULT_PROVIDER=awskms
+VAULT_DEFAULT_KEK=awskms://arn:aws:kms:eu-west-1:111122223333:key/<key-id>
+
+# Google Cloud: the services' account needs roles/cloudkms.cryptoKeyEncrypterDecrypter on the key
+VAULT_PROVIDER=gcpkms
+VAULT_DEFAULT_KEK=gcpkms://projects/<p>/locations/europe-west1/keyRings/noemr/cryptoKeys/platform
+
 VAULT_KEY_CACHE_TTL=5m
 ```
 
-Every service that handles tenant data needs these: api, processor, mcp-server, dispatcher, migrate.
+Every scheme stays reachable whatever the provider: keys wrapped under `local://` still unwrap after moving to a key service, as long as `VAULT_LOCAL_KEK` is still set. `deploy/` creates the key and its permissions for AWS and Google Cloud.
 
-- **Losing `VAULT_LOCAL_KEK` makes every tenant's encrypted data unreadable:** originals, identifiers, fact wording and details, model output. Back it up the way you back up the database, but separately from it.
-- **Anyone who holds it and a copy of the database and document storage can read that data.** With the local wrapper, the KEK lives wherever the services' environment lives.
+- **With `local`, losing `VAULT_LOCAL_KEK` makes every tenant's encrypted data unreadable:** originals, identifiers, fact wording and details, model output. Back it up the way you back up the database, but separately from it.
+- **With `local`, anyone who holds it and a copy of the database and document storage can read that data.** With a key service, they also need permission to use the key, and every use is logged by the service.
 
-**Using a key management service or HSM instead.** Implement `vault.KeyWrapper` (`Wrap`, `Unwrap`, `Close`) for it, with its own URI scheme (for example `kms://...`), and add it to `vault.FromConfig`. The rest of the vault is unchanged:
-- data keys are wrapped and unwrapped through it, with the tenant binding as additional authenticated data;
+The rest of the vault is the same for every wrapper:
+- data keys are wrapped and unwrapped through it, with the tenant binding (tenant, purpose, key version) as the additional data;
 - `vault.CheckKEK` probes a key before use;
 - `vault.SetTenantKEK` re-wraps one tenant's keys under another KEK (for example a key the organization controls), without re-encrypting data;
-- `tenants.kms_key_name` accepts any `scheme://`.
+- `tenants.kms_key_name` accepts `local://`, `awskms://` and `gcpkms://`.
 
-With a KMS-backed wrapper, revoking a KEK becomes a kill switch: every operation that needs that tenant's keys fails closed within `VAULT_KEY_CACHE_TTL`, its document jobs go to `dead-letter-queue` after `BUS_MAX_DELIVERY_ATTEMPTS`, and destroying the key crypto-shreds that tenant's encrypted data. No such wrapper ships here, and the platform API has no endpoint to set a tenant's own key.
+Another key service or HSM implements `vault.KeyWrapper` (`Wrap`, `Unwrap`, `Close`) with its own scheme and a case in `vault.Router`.
+
+With a key service, revoking a KEK is a kill switch: every operation that needs that tenant's keys fails closed within `VAULT_KEY_CACHE_TTL`, its document jobs go to `dead-letter-queue` after `BUS_MAX_DELIVERY_ATTEMPTS`, and destroying the key crypto-shreds that tenant's encrypted data. The platform API has no endpoint to set a tenant's own key.
+
+Tests: the AWS wrapper runs against LocalStack and both wrappers against fakes (`make test-cloud`, and the `cloud` CI job). Cloud KMS has no emulator: the Google wrapper has not been run against a real key in CI.
 
 ## 6. Data key rotation
 

@@ -44,12 +44,16 @@ func ValidateKey(key string) error {
 }
 
 // New creates the Store selected by configuration
-func New(_ context.Context, cfg config.StorageConfig) (Store, error) {
+func New(ctx context.Context, cfg config.StorageConfig) (Store, error) {
 	switch cfg.Backend {
 	case "file", "":
 		return NewFileStore(cfg.Dir)
+	case "s3":
+		return NewS3Store(ctx, S3Options{Bucket: cfg.Bucket, Prefix: cfg.Prefix, Region: cfg.S3Region, Endpoint: cfg.S3Endpoint,
+			PathStyle: cfg.S3PathStyle, SSE: cfg.S3SSE, SSEKMSKeyID: cfg.S3SSEKMSKeyID})
+	case "gcs":
+		return NewGCSStore(ctx, GCSOptions{Bucket: cfg.Bucket, Prefix: cfg.Prefix})
 	default:
-		// Object storage (S3, GCS, ...) is a Store implementation plus a case here
-		return nil, fmt.Errorf("unsupported storage backend: %s (supported: file)", cfg.Backend)
+		return nil, fmt.Errorf("unsupported storage backend: %s (supported: file, s3, gcs)", cfg.Backend)
 	}
 }

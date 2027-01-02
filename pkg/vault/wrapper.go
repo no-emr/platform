@@ -12,10 +12,10 @@ import (
 
 // KeyWrapper wraps and unwraps tenant data keys with a key-encryption key
 // (KEK). aad binds a wrapped key to its tenant: a wrapped key copied to another
-// tenant's row does not unwrap. This repository ships LocalWrapper only; a
-// deployment that wants the KEK held in a key management service or HSM
-// implements KeyWrapper for it, with its own KEK URI scheme, and selects it in
-// FromConfig.
+// tenant's row does not unwrap. This repository ships LocalWrapper
+// (local://), AWSKMSWrapper (awskms://) and GCPKMSWrapper (gcpkms://); Router
+// picks one by the KEK URI's scheme. Another key service or HSM implements
+// KeyWrapper with its own scheme and a case in Router.
 type KeyWrapper interface {
 	Wrap(ctx context.Context, kekURI string, key, aad []byte) ([]byte, error)
 	Unwrap(ctx context.Context, kekURI string, wrapped, aad []byte) ([]byte, error)
