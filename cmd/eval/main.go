@@ -5,6 +5,8 @@
 //	go run ./cmd/eval                    # every case
 //	go run ./cmd/eval -run '^rx-'        # cases whose name matches
 //	go run ./cmd/eval -list              # check the case files, call no model
+//	go run ./cmd/eval -compare tests/eval/baseline.json -fail-on-regression
+//	go run ./cmd/eval -summary-out tests/eval/baseline.json   # a new baseline
 package main
 
 import (
@@ -36,6 +38,9 @@ func run() error {
 	list := flag.Bool("list", false, "list the cases without calling the model")
 	parallel := flag.Int("parallel", 8, "cases to extract at the same time; lower it if the API rate-limits")
 	out := flag.String("out", "", "write the results, with the extracted facts, to this JSON file")
+	summaryOut := flag.String("summary-out", "", "write the scores only, without facts, to this JSON file (the baseline format)")
+	compare := flag.String("compare", "", "compare with a baseline or an earlier results file")
+	failOnRegression := flag.Bool("fail-on-regression", false, "with -compare: exit non-zero when the run is worse than the baseline")
 	flag.Parse()
 
 	match, err := regexp.Compile(*pattern)
@@ -96,6 +101,24 @@ func run() error {
 		}
 		if err := os.WriteFile(*out, data, 0o600); err != nil {
 			return fmt.Errorf("write results: %w", err)
+		}
+	}
+	if *summaryOut != "" {
+		data, err := json.MarshalIndent(eval.Summarize(results), "", "  ")
+		if err != nil {
+			return fmt.Errorf("encode summary: %w", err)
+		}
+		if err := os.WriteFile(*summaryOut, append(data, '\n'), 0o644); err != nil {
+			return fmt.Errorf("write summary: %w", err)
+		}
+	}
+	if *compare != "" {
+		base, err := eval.LoadSummary(*compare)
+		if err != nil {
+			return fmt.Errorf("-compare: %w", err)
+		}
+		if c := eval.Compare(os.Stdout, base, results); *failOnRegression && len(c.Regressions) > 0 {
+			return fmt.Errorf("%d regressions against %s", len(c.Regressions), *compare)
 		}
 	}
 	if errored > 0 || len(results) < len(cases) {

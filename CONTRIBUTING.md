@@ -30,6 +30,21 @@ Setup, tests and troubleshooting: [docs/testing/LOCAL_TESTING.md](docs/testing/L
 New packages need unit tests. Changes to `ontology/canonical-tags.md` must be
 followed by `go run ./cmd/ontology gen`.
 
+Other checks, each also a CI job:
+
+```bash
+make test-cloud        # S3, Cloud Storage and KMS against emulators in Docker
+make check-deploy      # Helm chart, Terraform and production Compose
+make fhir-validate     # the FHIR view against the HL7 validator (Java)
+(cd sdk/python && PYTHONPATH=src python3 -m unittest discover -s tests)
+(cd sdk/typescript && npm ci && npm test)
+```
+
+**Prompts, the ontology and extraction.** Run the evaluation set before and
+after, with `-compare tests/eval/baseline.json`, and paste both results in the
+pull request. New evaluation cases are welcome:
+[tests/eval/README.md](tests/eval/README.md#contributing-a-case) says how.
+
 ## Pull requests
 
 - One logical change per pull request; imperative, scoped commit messages

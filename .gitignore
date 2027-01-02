@@ -67,6 +67,8 @@ secrets/
 !docs/api/openapi.json
 # Synthetic evaluation cases
 !tests/eval/cases/**/*.json
+# Scores of the last accepted evaluation run (no extracted facts)
+!tests/eval/baseline.json
 # Evaluation documents that must not be published
 tests/eval/local/
 service-account*.json

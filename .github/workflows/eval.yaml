@@ -1,0 +1,45 @@
+name: Eval
+
+# Measures extraction on the synthetic cases with a real model and compares
+# with tests/eval/baseline.json. It costs model calls, so it runs only when
+# asked: from the Actions tab, or by adding the "eval" label to a pull
+# request from this repository (secrets are not given to forks).
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Only cases whose name matches this regular expression
+        required: false
+        default: ''
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'eval')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Extract the cases and compare with the baseline
+        env:
+          AI_PRIMARY_PROVIDER: claude
+          CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
+          RUN: ${{ github.event.inputs.run }}
+        run: |
+          go run ./cmd/eval -parallel 4 ${RUN:+-run "$RUN"} \
+            -summary-out eval-summary.json \
+            -compare tests/eval/baseline.json -fail-on-regression | tee eval.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval
+          path: |
+            eval.txt
+            eval-summary.json

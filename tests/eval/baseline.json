@@ -1,0 +1,595 @@
+{
+  "model": "claude-opus-5-5",
+  "prompt_version": "8d2311f72054",
+  "cases": [
+    {
+      "id": "fhir-bundle",
+      "about": "FHIR bundle with active, stopped and erroneous orders",
+      "score": {
+        "Expected": 4,
+        "Found": 4,
+        "Checks": 20,
+        "Passed": 20,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "fhir_bundle",
+      "model": "claude-opus-5-5",
+      "prompt_version": "8d2311f72054",
+      "input_tokens": 17606,
+      "output_tokens": 286,
+      "duration_ns": 3443190041,
+      "rejected_facts": 0
+    },
+    {
+      "id": "lab-blood-count",
+      "about": "Blood count with a low haemoglobin",
+      "score": {
+        "Expected": 3,
+        "Found": 3,
+        "Checks": 14,
+        "Passed": 14,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "lab_pdf",
+      "model": "claude-opus-5-5",
+      "prompt_version": "6fda960cc3d9",
+      "input_tokens": 33363,
+      "output_tokens": 944,
+      "duration_ns": 9164737334,
+      "rejected_facts": 0
+    },
+    {
+      "id": "lab-four-pages",
+      "about": "Forty results on four pages: none lost, no answer cut off",
+      "score": {
+        "Expected": 40,
+        "Found": 40,
+        "Checks": 121,
+        "Passed": 121,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "lab_pdf",
+      "model": "claude-opus-5-5",
+      "prompt_version": "6fda960cc3d9",
+      "input_tokens": 38142,
+      "output_tokens": 8774,
+      "duration_ns": 58848495459,
+      "rejected_facts": 0
+    },
+    {
+      "id": "lab-no-units",
+      "about": "Results without units: the unit must not be guessed",
+      "score": {
+        "Expected": 2,
+        "Found": 2,
+        "Checks": 9,
+        "Passed": 9,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "lab_pdf",
+      "model": "claude-opus-5-5",
+      "prompt_version": "6fda960cc3d9",
+      "input_tokens": 33139,
+      "output_tokens": 593,
+      "duration_ns": 7046028166,
+      "rejected_facts": 0
+    },
+    {
+      "id": "lab-qualitative",
+      "about": "Positive, negative and below-limit results",
+      "score": {
+        "Expected": 4,
+        "Found": 4,
+        "Checks": 15,
+        "Passed": 15,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "lab_pdf",
+      "model": "claude-opus-5-5",
+      "prompt_version": "6fda960cc3d9",
+      "input_tokens": 33363,
+      "output_tokens": 1017,
+      "duration_ns": 9257590292,
+      "rejected_facts": 0
+    },
+    {
+      "id": "lab-renal",
+      "about": "Kidney function in mg/dL",
+      "score": {
+        "Expected": 4,
+        "Found": 4,
+        "Checks": 17,
+        "Passed": 17,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "lab_pdf",
+      "model": "claude-opus-5-5",
+      "prompt_version": "6fda960cc3d9",
+      "input_tokens": 33419,
+      "output_tokens": 1197,
+      "duration_ns": 10394646083,
+      "rejected_facts": 0
+    },
+    {
+      "id": "lab-si-units",
+      "about": "SI units must not be converted",
+      "score": {
+        "Expected": 3,
+        "Found": 3,
+        "Checks": 13,
+        "Passed": 13,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "lab_pdf",
+      "model": "claude-opus-5-5",
+      "prompt_version": "6fda960cc3d9",
+      "input_tokens": 33363,
+      "output_tokens": 812,
+      "duration_ns": 7560973166,
+      "rejected_facts": 0
+    },
+    {
+      "id": "message-patient",
+      "about": "A patient's own words, with a past drug",
+      "score": {
+        "Expected": 5,
+        "Found": 5,
+        "Checks": 15,
+        "Passed": 15,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "user_text",
+      "model": "claude-opus-5-5",
+      "prompt_version": "a68c683cf487",
+      "input_tokens": 33802,
+      "output_tokens": 1501,
+      "duration_ns": 11889322500,
+      "rejected_facts": 0
+    },
+    {
+      "id": "not-medical",
+      "about": "A grocery receipt holds no clinical facts",
+      "score": {
+        "Expected": 0,
+        "Found": 0,
+        "Checks": 0,
+        "Passed": 0,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 33641,
+      "output_tokens": 250,
+      "duration_ns": 4549215875,
+      "rejected_facts": 0
+    },
+    {
+      "id": "note-allergies",
+      "about": "Allergies with and without a stated reaction",
+      "score": {
+        "Expected": 3,
+        "Found": 3,
+        "Checks": 11,
+        "Passed": 11,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "clinical_note",
+      "model": "claude-opus-5-5",
+      "prompt_version": "206b1a47ef3f",
+      "input_tokens": 36244,
+      "output_tokens": 993,
+      "duration_ns": 7717175708,
+      "rejected_facts": 0
+    },
+    {
+      "id": "note-family-history",
+      "about": "Relatives' conditions must not become the patient's",
+      "score": {
+        "Expected": 3,
+        "Found": 3,
+        "Checks": 8,
+        "Passed": 8,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "clinical_note",
+      "model": "claude-opus-5-5",
+      "prompt_version": "206b1a47ef3f",
+      "input_tokens": 36249,
+      "output_tokens": 1357,
+      "duration_ns": 9913707875,
+      "rejected_facts": 0
+    },
+    {
+      "id": "note-links",
+      "about": "A drug linked to its condition, and the condition to its result",
+      "score": {
+        "Expected": 5,
+        "Found": 5,
+        "Checks": 20,
+        "Passed": 20,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "clinical_note",
+      "model": "claude-opus-5-5",
+      "prompt_version": "206b1a47ef3f",
+      "input_tokens": 36280,
+      "output_tokens": 1785,
+      "duration_ns": 12747820667,
+      "rejected_facts": 0
+    },
+    {
+      "id": "note-negatives",
+      "about": "Denied symptoms and no known allergies",
+      "score": {
+        "Expected": 6,
+        "Found": 6,
+        "Checks": 19,
+        "Passed": 19,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "clinical_note",
+      "model": "claude-opus-5-5",
+      "prompt_version": "206b1a47ef3f",
+      "input_tokens": 36293,
+      "output_tokens": 2212,
+      "duration_ns": 15405016584,
+      "rejected_facts": 0
+    },
+    {
+      "id": "note-pregnancy",
+      "about": "Current pregnancy must be recorded as a condition",
+      "score": {
+        "Expected": 3,
+        "Found": 3,
+        "Checks": 15,
+        "Passed": 15,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "clinical_note",
+      "model": "claude-opus-5-5",
+      "prompt_version": "206b1a47ef3f",
+      "input_tokens": 36263,
+      "output_tokens": 1898,
+      "duration_ns": 13441854667,
+      "rejected_facts": 0
+    },
+    {
+      "id": "note-spanish",
+      "about": "Spanish note: original wording kept, polarity understood",
+      "score": {
+        "Expected": 4,
+        "Found": 4,
+        "Checks": 18,
+        "Passed": 18,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "clinical_note",
+      "model": "claude-opus-5-5",
+      "prompt_version": "206b1a47ef3f",
+      "input_tokens": 36247,
+      "output_tokens": 1244,
+      "duration_ns": 9300622750,
+      "rejected_facts": 0
+    },
+    {
+      "id": "note-stopped-drug",
+      "about": "One drug stopped, another started",
+      "score": {
+        "Expected": 4,
+        "Found": 4,
+        "Checks": 19,
+        "Passed": 19,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "clinical_note",
+      "model": "claude-opus-5-5",
+      "prompt_version": "206b1a47ef3f",
+      "input_tokens": 36265,
+      "output_tokens": 2068,
+      "duration_ns": 14210026542,
+      "rejected_facts": 0
+    },
+    {
+      "id": "note-uncertain",
+      "about": "Suspected diagnoses are not confirmed ones",
+      "score": {
+        "Expected": 3,
+        "Found": 3,
+        "Checks": 9,
+        "Passed": 9,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "clinical_note",
+      "model": "claude-opus-5-5",
+      "prompt_version": "206b1a47ef3f",
+      "input_tokens": 36254,
+      "output_tokens": 1899,
+      "duration_ns": 13356395792,
+      "rejected_facts": 0
+    },
+    {
+      "id": "record-allergy",
+      "about": "A new drug is not linked to the allergy on record: the prescription does not mention it",
+      "score": {
+        "Expected": 1,
+        "Found": 1,
+        "Checks": 6,
+        "Passed": 6,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34351,
+      "output_tokens": 851,
+      "duration_ns": 8095672250,
+      "rejected_facts": 0
+    },
+    {
+      "id": "record-kidney-nsaid",
+      "about": "A new drug is not linked to the kidney disease on record: the prescription does not mention it",
+      "score": {
+        "Expected": 1,
+        "Found": 1,
+        "Checks": 7,
+        "Passed": 7,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34532,
+      "output_tokens": 805,
+      "duration_ns": 7580689750,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-combination",
+      "about": "Two ingredients in one tablet need both drug classes",
+      "score": {
+        "Expected": 1,
+        "Found": 1,
+        "Checks": 6,
+        "Passed": 6,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34374,
+      "output_tokens": 625,
+      "duration_ns": 7022927625,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-crossed-out",
+      "about": "A crossed-out drug must not be active",
+      "score": {
+        "Expected": 1,
+        "Found": 1,
+        "Checks": 7,
+        "Passed": 7,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34419,
+      "output_tokens": 734,
+      "duration_ns": 6847358709,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-dash-schedule",
+      "about": "Handwritten 1-0-1 schedules",
+      "score": {
+        "Expected": 5,
+        "Found": 5,
+        "Checks": 23,
+        "Passed": 23,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34644,
+      "output_tokens": 1438,
+      "duration_ns": 12202182750,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-follow-up",
+      "about": "Follow-up period and treatment mentioned without drug names",
+      "score": {
+        "Expected": 4,
+        "Found": 4,
+        "Checks": 14,
+        "Passed": 14,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34509,
+      "output_tokens": 1123,
+      "duration_ns": 9457100167,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-four-tablets",
+      "about": "Four tablets: the strength must not be multiplied",
+      "score": {
+        "Expected": 1,
+        "Found": 1,
+        "Checks": 9,
+        "Passed": 9,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34239,
+      "output_tokens": 499,
+      "duration_ns": 6035982084,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-half-tablet",
+      "about": "Half a tablet: the strength must not be halved",
+      "score": {
+        "Expected": 2,
+        "Found": 2,
+        "Checks": 12,
+        "Passed": 12,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34419,
+      "output_tokens": 800,
+      "duration_ns": 7474464000,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-no-dose",
+      "about": "Warfarin without a strength: the dose must not be filled in",
+      "score": {
+        "Expected": 1,
+        "Found": 1,
+        "Checks": 6,
+        "Passed": 6,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34374,
+      "output_tokens": 761,
+      "duration_ns": 7996759417,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-no-unit",
+      "about": "Strengths without a unit: the unit must not be guessed",
+      "score": {
+        "Expected": 2,
+        "Found": 2,
+        "Checks": 10,
+        "Passed": 10,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34419,
+      "output_tokens": 775,
+      "duration_ns": 7379241667,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-printed",
+      "about": "Printed prescription, two ordinary drugs",
+      "score": {
+        "Expected": 2,
+        "Found": 2,
+        "Checks": 17,
+        "Passed": 17,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34329,
+      "output_tokens": 1107,
+      "duration_ns": 9823883125,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-smudged",
+      "about": "An unreadable drug name must be flagged",
+      "score": {
+        "Expected": 2,
+        "Found": 2,
+        "Checks": 9,
+        "Passed": 9,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34374,
+      "output_tokens": 717,
+      "duration_ns": 7884423667,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-syrup",
+      "about": "Strength per volume and a volume per dose",
+      "score": {
+        "Expected": 1,
+        "Found": 1,
+        "Checks": 7,
+        "Passed": 7,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34374,
+      "output_tokens": 552,
+      "duration_ns": 6103596709,
+      "rejected_facts": 0
+    },
+    {
+      "id": "rx-unknown-drug",
+      "about": "A drug name that does not exist must be flagged, not guessed",
+      "score": {
+        "Expected": 2,
+        "Found": 2,
+        "Checks": 11,
+        "Passed": 11,
+        "Problems": null,
+        "Unsafe": 0
+      },
+      "document_type": "prescription_image",
+      "model": "claude-opus-5-5",
+      "prompt_version": "080d8bd0b01e",
+      "input_tokens": 34374,
+      "output_tokens": 632,
+      "duration_ns": 6423424125,
+      "rejected_facts": 0
+    }
+  ]
+}
