@@ -30,7 +30,10 @@ import (
 var (
 	ErrNotFound      = errors.New("share not found")
 	ErrWrongPasscode = errors.New("wrong passcode")
-	ErrDisabled      = errors.New("this link was disabled after too many wrong passcodes")
+	// ErrPasscodeRequired: no passcode was given for a link that has one. It
+	// is not counted as a wrong passcode, so a viewer page can ask for it.
+	ErrPasscodeRequired = errors.New("this link needs a passcode")
+	ErrDisabled         = errors.New("this link was disabled after too many wrong passcodes")
 )
 
 // MinPasscode is the shortest passcode accepted
@@ -100,6 +103,9 @@ type Created struct {
 	Key string `json:"key"`
 	// OpenPath is where the viewer's browser posts to get the encrypted copy
 	OpenPath string `json:"open_path"`
+	// ViewPath is the viewer page on the API host; the link is
+	// <API base URL><ViewPath>#<Key>
+	ViewPath string `json:"view_path"`
 }
 
 // Share is a share as its owner sees it
@@ -183,7 +189,7 @@ func (s *Service) Create(ctx context.Context, d *access.Decision, req NewShare) 
 	}
 	out := &Created{Share: Share{ShareID: shareID, GrantID: grantID, CreatedAt: s.now().UTC().Truncate(time.Microsecond),
 		ExpiresAt: req.ExpiresAt.UTC(), Passcode: hash != "", LeftOut: summary.LeftOut, Documents: len(docs), State: "active"},
-		Key: base64.RawURLEncoding.EncodeToString(key), OpenPath: "/v1/shares/" + shareID + "/open"}
+		Key: base64.RawURLEncoding.EncodeToString(key), OpenPath: "/v1/shares/" + shareID + "/open", ViewPath: "/s/" + shareID}
 	err = s.db.WithTenant(ctx, d.TenantID, func(tx db.Tx) error {
 		if _, err := tx.Exec(ctx, `INSERT INTO share (id, tenant_id, patient_id, grant_id, principal_id, created_by, created_at, expires_at,
 			passcode_hash, size_bytes, left_out) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, $11)`,
@@ -360,6 +366,9 @@ func (s *Service) Open(ctx context.Context, l *Link, passcode, viewerName string
 	if l.passcodeHash != "" {
 		if l.failures >= l.maxFailures {
 			return nil, ErrDisabled
+		}
+		if passcode == "" {
+			return nil, ErrPasscodeRequired
 		}
 		if !checkPasscode(l.passcodeHash, passcode) {
 			err := s.db.WithShare(ctx, l.ShareID, func(tx db.Tx) error {

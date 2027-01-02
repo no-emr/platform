@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -70,6 +71,14 @@ type CreatedShare struct {
 	Share
 	Key      string `json:"key"`
 	OpenPath string `json:"open_path"`
+	// ViewPath is the viewer page; Link gives the whole link
+	ViewPath string `json:"view_path"`
+}
+
+// Link is the link to send: the viewer page with the key in its fragment,
+// which browsers do not send to the server
+func (s *CreatedShare) Link(baseURL string) string {
+	return strings.TrimRight(baseURL, "/") + s.ViewPath + "#" + s.Key
 }
 
 // NewShare is what the owner chose to share

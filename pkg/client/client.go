@@ -60,6 +60,9 @@ type Client struct {
 	http    *http.Client
 }
 
+// BaseURL is the API address the client calls
+func (c *Client) BaseURL() string { return c.baseURL }
+
 // New creates a client for the API at baseURL (e.g. http://localhost:8086).
 // httpClient may be nil (a client with a 60 s timeout is used).
 func New(baseURL string, httpClient *http.Client) *Client {

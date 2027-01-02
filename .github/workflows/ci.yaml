@@ -24,6 +24,8 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: Unit tests
         run: go test -race ./...
+      - name: Share viewer decrypts the Go test vector
+        run: node --test internal/api/viewer/viewer.test.mjs
       - name: Ontology in sync
         run: go run ./cmd/ontology check
       - name: Lint

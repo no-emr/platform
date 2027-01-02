@@ -94,7 +94,7 @@ func TestPeopleWithCLI(t *testing.T) {
 	}
 	out = must(alice, "share", "--passcode-file", passcode, rec)
 	sm := regexp.MustCompile(`Share (\S+),`).FindStringSubmatch(out)
-	km := regexp.MustCompile(`Key \(shown once, not stored\): (\S+)`).FindStringSubmatch(out)
+	km := regexp.MustCompile(`Link \(shown once; the key after # is not stored\): http\S+/s/\S+#(\S+)`).FindStringSubmatch(out)
 	if sm == nil || km == nil {
 		t.Fatalf("share = %q", out)
 	}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Shared visit summary</title>
+<link rel="stylesheet" href="/viewer/viewer.css">
+<script src="/viewer/viewer.js" defer></script>
+</head>
+<body>
+<main id="app">
+  <header class="masthead">
+    <p class="eyebrow">NoEMR share link</p>
+    <h1>Shared visit summary</h1>
+    <p class="lede">A patient shared a copy of their record with you. It is decrypted in this browser; the server cannot read it.</p>
+  </header>
+
+  <section id="unlock" class="card" hidden>
+    <form id="unlock-form" autocomplete="off">
+      <label for="viewer-name">Your name <span class="hint">(optional; the patient sees it in their access log)</span></label>
+      <input id="viewer-name" name="viewer_name" maxlength="100" autocomplete="name">
+      <label for="passcode">Passcode <span class="hint">(if the patient gave you one)</span></label>
+      <input id="passcode" name="passcode" type="password" autocomplete="off" inputmode="text">
+      <button type="submit" id="open-button">Open</button>
+    </form>
+    <p id="unlock-error" class="error" role="alert" hidden></p>
+  </section>
+
+  <section id="problem" class="card" role="alert" hidden>
+    <h2 id="problem-title">This link cannot be opened</h2>
+    <p id="problem-text"></p>
+  </section>
+
+  <section id="summary" hidden>
+    <div class="toolbar">
+      <p id="generated" class="meta"></p>
+      <button type="button" id="print-button" class="secondary">Print</button>
+    </div>
+    <p class="notice">This summary lists what the patient's documents and sources recorded, assembled by code. Nobody has checked it. It is not medical advice.</p>
+    <p id="left-out" class="notice" hidden></p>
+    <div id="sections"></div>
+    <section id="originals" hidden>
+      <h2>Original documents</h2>
+      <div id="documents"></div>
+    </section>
+  </section>
+</main>
+<noscript><p class="card">This page needs JavaScript to decrypt the summary in your browser.</p></noscript>
+</body>
+</html>

@@ -127,6 +127,15 @@ func TestShareLinks(t *testing.T) {
 		t.Errorf("access log = %s", log)
 	}
 
+	// No passcode at all is asked for, not counted: a viewer page tries first
+	for i := 0; i < 6; i++ {
+		if w := open(`{}`); w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "PASSCODE_REQUIRED") {
+			t.Fatalf("no passcode = %d %s", w.Code, w.Body)
+		}
+	}
+	if created["view_path"] != "/s/"+shareID {
+		t.Errorf("view_path = %v", created["view_path"])
+	}
 	// Wrong passcodes count for the life of the share, then the link is disabled
 	for i := 0; i < 4; i++ {
 		if w := open(`{"passcode":"000000"}`); w.Code != http.StatusUnauthorized {

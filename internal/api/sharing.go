@@ -126,6 +126,8 @@ func shareError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, share.ErrNotFound):
 		abort(c, http.StatusNotFound, "SHARE_NOT_FOUND", "this link does not exist, has expired or has been ended", nil)
+	case errors.Is(err, share.ErrPasscodeRequired):
+		abort(c, http.StatusUnauthorized, "PASSCODE_REQUIRED", "this link needs a passcode", nil)
 	case errors.Is(err, share.ErrWrongPasscode):
 		abort(c, http.StatusUnauthorized, "WRONG_PASSCODE", "wrong passcode", nil)
 	case errors.Is(err, share.ErrDisabled):

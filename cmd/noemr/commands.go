@@ -357,8 +357,8 @@ var commands = map[string]command{
 			return err
 		}
 		fmt.Fprintf(c.out, "Share %s, until %s, %d documents attached.\n", s.ShareID, day(s.ExpiresAt), s.Documents)
-		fmt.Fprintf(c.out, "Key (shown once, not stored): %s\n", s.Key)
-		fmt.Fprintf(c.out, "The recipient opens it with: noemr open %s <key>\n", s.ShareID)
+		fmt.Fprintf(c.out, "Link (shown once; the key after # is not stored): %s\n", s.Link(c.api.BaseURL()))
+		fmt.Fprintf(c.out, "Or from a terminal: noemr open %s %s\n", s.ShareID, s.Key)
 		return nil
 	}},
 	"shares": {"shares <record>", "share links and their state", func(ctx context.Context, c *cli, args []string) error {

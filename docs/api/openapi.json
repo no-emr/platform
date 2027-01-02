@@ -3048,7 +3048,7 @@
             }
           },
           "401": {
-            "description": "WRONG_PASSCODE",
+            "description": "WRONG_PASSCODE, or PASSCODE_REQUIRED when none was given (not counted as a wrong passcode)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3526,6 +3526,87 @@
           },
           "404": {
             "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/s/{share_id}": {
+      "get": {
+        "operationId": "viewShare",
+        "summary": "The share viewer page: asks for the passcode, opens the share and decrypts the copy in the browser with the key from the link's fragment. Served with a strict Content-Security-Policy and no-referrer",
+        "parameters": [
+          {
+            "name": "share_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Share ID"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The viewer page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SHARE_NOT_FOUND: not a share ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/viewer/{file}": {
+      "get": {
+        "operationId": "viewerAsset",
+        "summary": "The share viewer's script and style (viewer.js, viewer.css)",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "viewer.js",
+                "viewer.css"
+              ]
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "text/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such file"
           }
         }
       }
@@ -4350,6 +4431,10 @@
               },
               "open_path": {
                 "type": "string"
+              },
+              "view_path": {
+                "type": "string",
+                "description": "The viewer page: the link is <API base URL><view_path>#<key>"
               }
             }
           }

@@ -160,6 +160,9 @@ func (s *Server) Handler() http.Handler {
 	r.POST("/v1/imports", auth, signedIn, s.importRecord)
 	// A share link carries its own authority: no key or sign-in
 	r.POST("/v1/shares/:share_id/open", s.openShare)
+	// The page a share link opens: /s/{share_id}#{key}
+	r.GET("/s/:share_id", s.viewShare)
+	r.GET("/viewer/:file", s.viewerAsset)
 
 	// Every route that touches a record names it: /v1/patients/{patient_id}/...
 	// s.record asks internal/access first; the handlers check nothing themselves.
