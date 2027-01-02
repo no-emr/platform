@@ -77,6 +77,33 @@ jobs:
           NOEMR_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/noemr_test?sslmode=disable
         run: scripts/test-cloud.sh
 
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: Python SDK (standard library and the shares extra)
+        working-directory: sdk/python
+        run: |
+          PYTHONPATH=src python -m unittest discover -s tests
+          pip install "cryptography>=41"
+          PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Folder intake example
+        working-directory: examples/folder-intake
+        run: PYTHONPATH=../../sdk/python/src python -m unittest test_intake
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: TypeScript SDK
+        working-directory: sdk/typescript
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+
   deploy:
     runs-on: ubuntu-latest
     steps:

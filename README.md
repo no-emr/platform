@@ -146,14 +146,18 @@ Every route writes the same canonical facts, under the same rules.
 | **MCP** | Let agents read summaries and timelines, search facts, walk the graph, record and correct | [MCP tools](docs/mcp/TOOLS.md) |
 | **REST** | Write structured facts, upload documents, correct facts and links, read the record and its originals | [API](docs/api/API.md), [OpenAPI](docs/api/openapi.json) |
 | **Events** | Hear about processed documents, fact and link changes, reviews, removals, grants, shares and deletion by signed webhook or the events topic | [API](docs/api/API.md) |
-| **Go client** | Call the API and verify webhooks from Go | [API](docs/api/API.md) |
+| **Clients** | Call the API, verify webhooks and open share links from Go, Python or TypeScript | [Go](docs/api/API.md#go-client), [Python](sdk/python), [TypeScript](sdk/typescript) |
 | **Command line** | Start, read, grant, share, export and delete a record from a terminal | [noemr](docs/cli.md) |
 
-Install the Go client:
+Install a client:
 
 ```bash
 go get github.com/no-emr/platform/pkg/client
+pip install ./sdk/python          # noemr; add [shares] to open share links
+npm install ./sdk/typescript      # @no-emr/platform
 ```
+
+The three clients verify webhooks and open share links against the same test vectors.
 
 What you can build on it:
 
@@ -210,15 +214,15 @@ Early release: the core of a patient-owned record works end to end today. The [d
 | Area | What you get |
 |---|---|
 | Record | Facts with full history and original wording, tags and links, encryption of documents, identifiers and fact details |
-| Intake | Photos, PDFs and FHIR R4 bundles to facts; sender labels, an inbox for unknown senders, a wrong-person check, reviews |
+| Intake | Photos, PDFs, voice notes (with a transcription server), FHIR R4 bundles and HL7 v2 messages to facts, through one pipeline; sender labels, an inbox for unknown senders, a wrong-person check, reviews |
 | Ownership | Sign-in (OpenID Connect), grants, custodians and claiming, an access log, visit summaries, share links with a browser viewer, export, import, deletion |
-| Interfaces | REST API with OpenAPI, MCP server, events and webhooks, Go client, `noemr` command line, a FHIR R4 view |
+| Interfaces | REST API with OpenAPI, MCP server, events and webhooks, Go, Python and TypeScript clients, `noemr` command line, a FHIR R4 view |
 | Running it | PostgreSQL only (message bus included; Kafka optional), Claude or any OpenAI-compatible model, originals on disk, S3 or Cloud Storage, keys local or in AWS KMS or Cloud KMS |
 | Deploying | Release images, Docker Compose for one host, a Helm chart, Terraform for AWS and Google Cloud ([deploy](deploy/README.md)) |
 
 **Good places to contribute**
 
-Python and TypeScript SDKs · Azure Blob Storage and Key Vault · HL7 and Apple Health mapping · inviting a grantee by email · handing a child's record over at adulthood · voice notes
+Azure Blob Storage and Key Vault · Apple Health and C-CDA readers · more HL7 v2 segments · inviting a grantee by email · handing a child's record over at adulthood · channel apps built on the API (see [examples](examples/))
 
 **Know before you rely on it**
 
@@ -239,6 +243,8 @@ prompts/             extraction: one prompt per document type, with examples; ta
 migrations/          database schema, forward-only SQL
 scripts/             local start, demo data, checks
 deploy/              Compose for one host, Helm chart, Terraform for AWS and Google Cloud
+sdk/                 Python and TypeScript clients
+examples/            apps built on the API
 tests/integration/   tests against PostgreSQL
 tests/eval/          made-up documents with known answers
 docs/                reference documentation

@@ -1,0 +1,6 @@
+{
+  "secret": "whsec_test_vector_not_a_real_secret",
+  "timestamp": 1767225600,
+  "body": "{\"type\":\"extraction.completed\",\"event_id\":\"7d7c1c3e-4a7e-4a8f-9c1e-3f0b8d2a6c11\",\"tenant_id\":\"00000000-0000-4000-8000-000000000001\",\"occurred_at\":\"2026-01-01T00:00:00Z\",\"patient_id\":\"00000000-0000-4000-8000-000000000002\",\"source_id\":\"00000000-0000-4000-8000-000000000003\",\"status\":\"completed\",\"facts_stored\":2}",
+  "header": "t=1767225600,v1=8c38ce50fba8e60d39431630418d789959aaf4e4d83c3dc33a53af7171015c27"
+}

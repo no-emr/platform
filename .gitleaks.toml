@@ -1,0 +1,11 @@
+# gitleaks: the default rules, plus the published test vectors. Their keys
+# and secrets are made up and published on purpose, so that every client
+# (Go, the browser viewer, Python, TypeScript) checks the same bytes.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "published test vectors"
+paths = [
+  '''(^|/)testdata/[a-z-]+-vector\.json$''',
+]

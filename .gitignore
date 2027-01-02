@@ -58,6 +58,9 @@ secrets/
 !**/package.json
 !**/package-lock.json
 !**/*.schema.json
+!**/tsconfig.json
+# Test vectors and fixtures (made-up data only)
+!**/testdata/*.json
 # Generated ontology (cmd/ontology gen); services load it at startup
 !ontology/tags.json
 # HTTP API description
@@ -126,3 +129,7 @@ CLAUDE.md
 # Record exports hold a person's whole record (noemr export)
 *.zip
 .cache/
+
+# Python
+__pycache__/
+*.pyc
