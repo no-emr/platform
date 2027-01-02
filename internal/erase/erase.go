@@ -7,6 +7,7 @@ package erase
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -14,7 +15,10 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/no-emr/platform/internal/access"
+	"github.com/no-emr/platform/internal/outbox"
+	"github.com/no-emr/platform/pkg/bus"
 	"github.com/no-emr/platform/pkg/db"
+	"github.com/no-emr/platform/pkg/events"
 	"github.com/no-emr/platform/pkg/logger"
 )
 
@@ -49,6 +53,7 @@ type Service struct {
 	artifacts Artifacts
 	records   Records
 	window    time.Duration
+	publisher bus.Publisher
 	now       func() time.Time
 }
 
@@ -58,6 +63,14 @@ func New(database db.DB, artifacts Artifacts, records Records, window time.Durat
 		window = 72 * time.Hour
 	}
 	return &Service{db: database, artifacts: artifacts, records: records, window: window, now: time.Now}
+}
+
+// WithPublisher publishes record.erased on the events topic after each
+// erasure. The record's outbox and webhooks are gone by then, so the event
+// goes straight to the bus, once: a failed publish is logged, not retried.
+func (s *Service) WithPublisher(p bus.Publisher) *Service {
+	s.publisher = p
+	return s
 }
 
 // Deletion is a requested deletion
@@ -87,10 +100,20 @@ func (s *Service) Request(ctx context.Context, d *access.Decision, confirm strin
 		if kind != "individual" {
 			return ErrNotPersonal
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO record_deletion (tenant_id, patient_id, requested_by, requested_at, erase_after)
+		res, err := tx.Exec(ctx, `INSERT INTO record_deletion (tenant_id, patient_id, requested_by, requested_at, erase_after)
 			VALUES ($1, $2, $3, $4, $5) ON CONFLICT (tenant_id) DO NOTHING`,
 			d.TenantID, d.PatientID, d.Caller.ActorID, out.RequestedAt, out.EraseAfter)
-		return err
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return nil // requested before
+		}
+		return outbox.Emit(ctx, tx, d.TenantID, &events.DeletionChanged{
+			Envelope:   events.NewEnvelope(events.TypeDeletionRequested, d.TenantID, now),
+			Action:     events.Action{PatientID: d.PatientID, By: d.Caller.ActorID},
+			EraseAfter: &out.EraseAfter,
+		})
 	})
 	if err != nil {
 		return nil, err
@@ -118,8 +141,13 @@ func (s *Service) Cancel(ctx context.Context, d *access.Decision) error {
 			return err
 		}
 		n, _ := res.RowsAffected()
-		found = n == 1
-		return nil
+		if found = n == 1; !found {
+			return nil
+		}
+		return outbox.Emit(ctx, tx, d.TenantID, &events.DeletionChanged{
+			Envelope: events.NewEnvelope(events.TypeDeletionCancelled, d.TenantID, s.now()),
+			Action:   events.Action{PatientID: d.PatientID, By: d.Caller.ActorID},
+		})
 	})
 	if err != nil {
 		return fmt.Errorf("cancel deletion: %w", err)
@@ -151,6 +179,7 @@ func (s *Service) Sweep(ctx context.Context) (erased int, err error) {
 		}
 		erased++
 		logger.InfoCtx(ctx, "record erased", zap.String("tenant_id", x[0]))
+		s.announceErased(ctx, x[0])
 	}
 	expired, err := s.ids(ctx, `SELECT tenant_id::text, id::text FROM record_export WHERE expires_at <= $1 LIMIT 1000`)
 	if err != nil {
@@ -165,6 +194,20 @@ func (s *Service) Sweep(ctx context.Context) (erased int, err error) {
 		}
 	}
 	return erased, nil
+}
+
+func (s *Service) announceErased(ctx context.Context, tenantID string) {
+	if s.publisher == nil {
+		return
+	}
+	e := &events.RecordErased{Envelope: events.NewEnvelope(events.TypeRecordErased, tenantID, s.now())}
+	payload, err := json.Marshal(e)
+	if err == nil {
+		err = s.publisher.Publish(ctx, bus.TopicEvents, e.Key(), payload)
+	}
+	if err != nil {
+		logger.WarnCtx(ctx, "record.erased not published", zap.String("tenant_id", tenantID), zap.Error(err))
+	}
 }
 
 // Run sweeps every interval until ctx ends
@@ -227,13 +270,28 @@ func (s *Service) RemoveDocument(ctx context.Context, d *access.Decision, source
 	}
 	// Shares that include it end first, then files go, then rows. If a later
 	// step fails, running again finishes the job.
-	var shares []string
+	var shares, endedNow []string
 	err = db.WithTenant(ctx, s.db, EraserRole, d.TenantID, func(tx db.Tx) error {
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO grant_revocation (grant_id, tenant_id, revoked_by)
-			SELECT sh.grant_id, sh.tenant_id, $3 FROM share sh JOIN share_source x ON x.share_id = sh.id
-			WHERE x.tenant_id = $1 AND x.source_id::text = $2
-			ON CONFLICT (grant_id) DO NOTHING`, d.TenantID, sourceID, d.Caller.ActorID); err != nil {
+		ended, err := tx.Query(ctx, `
+			WITH ended AS (
+				INSERT INTO grant_revocation (grant_id, tenant_id, revoked_by)
+				SELECT sh.grant_id, sh.tenant_id, $3 FROM share sh JOIN share_source x ON x.share_id = sh.id
+				WHERE x.tenant_id = $1 AND x.source_id::text = $2
+				ON CONFLICT (grant_id) DO NOTHING RETURNING grant_id)
+			SELECT sh.id::text FROM share sh JOIN ended e ON e.grant_id = sh.grant_id`, d.TenantID, sourceID, d.Caller.ActorID)
+		if err != nil {
+			return err
+		}
+		for ended.Next() {
+			var id string
+			if err := ended.Scan(&id); err != nil {
+				ended.Close()
+				return err
+			}
+			endedNow = append(endedNow, id)
+		}
+		ended.Close()
+		if err := ended.Err(); err != nil {
 			return err
 		}
 		// Every share that included it, ended now or on an interrupted earlier run
@@ -281,9 +339,23 @@ func (s *Service) RemoveDocument(ctx context.Context, d *access.Decision, source
 		if _, err := tx.Exec(ctx, `DELETE FROM source_document WHERE tenant_id = $1 AND id::text = $2`, d.TenantID, sourceID); err != nil {
 			return fmt.Errorf("remove document: %w", err)
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO document_tombstone (source_id, tenant_id, patient_id, received_at, removed_at, removed_by, facts_removed)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`, sourceID, d.TenantID, d.PatientID, received, out.RemovedAt, d.Caller.ActorID, out.FactsRemoved)
-		return err
+		if _, err = tx.Exec(ctx, `INSERT INTO document_tombstone (source_id, tenant_id, patient_id, received_at, removed_at, removed_by, facts_removed)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`, sourceID, d.TenantID, d.PatientID, received, out.RemovedAt, d.Caller.ActorID, out.FactsRemoved); err != nil {
+			return err
+		}
+		action := events.Action{PatientID: d.PatientID, By: d.Caller.ActorID}
+		for _, id := range endedNow {
+			if err := outbox.Emit(ctx, tx, d.TenantID, &events.ShareChanged{
+				Envelope: events.NewEnvelope(events.TypeShareRevoked, d.TenantID, out.RemovedAt), Action: action,
+				ShareID: id, Reason: events.ShareEndedByRemoval,
+			}); err != nil {
+				return err
+			}
+		}
+		return outbox.Emit(ctx, tx, d.TenantID, &events.DocumentRemoved{
+			Envelope: events.NewEnvelope(events.TypeDocumentRemoved, d.TenantID, out.RemovedAt), Action: action,
+			SourceID: sourceID, FactsRemoved: out.FactsRemoved,
+		})
 	})
 	if err != nil {
 		return nil, err

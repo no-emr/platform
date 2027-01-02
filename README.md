@@ -145,7 +145,7 @@ Every route writes the same canonical facts, under the same rules.
 |---|---|---|
 | **MCP** | Let agents read summaries and timelines, search facts, walk the graph, record and correct | [MCP tools](docs/mcp/TOOLS.md) |
 | **REST** | Write structured facts, upload documents, correct facts and links, read the record and its originals | [API](docs/api/API.md), [OpenAPI](docs/api/openapi.json) |
-| **Events** | Hear about processed documents, new and corrected facts, reviews and links by signed webhook or the events topic | [API](docs/api/API.md) |
+| **Events** | Hear about processed documents, fact and link changes, reviews, removals, grants, shares and deletion by signed webhook or the events topic | [API](docs/api/API.md) |
 | **Go client** | Call the API and verify webhooks from Go | [API](docs/api/API.md) |
 | **Command line** | Start, read, grant, share, export and delete a record from a terminal | [noemr](docs/cli.md) |
 
@@ -219,7 +219,7 @@ Python and TypeScript SDKs · S3-compatible storage · a cloud key service (KMS)
 
 - Extraction accuracy on real documents is not measured; 31 made-up documents catch regressions.
 - Tag-to-code mappings (ICD-11, ATC, LOINC) are unverified.
-- The FHIR R4 view has not been checked with a FHIR validator.
+- The FHIR R4 view is checked with the HL7 validator against base R4 only, not against the International Patient Summary or other profiles.
 - The master key is read from an environment variable; keep it in a secret manager until a KMS adapter exists.
 
 ## Repository layout

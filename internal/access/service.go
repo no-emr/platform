@@ -16,7 +16,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/no-emr/platform/internal/outbox"
 	"github.com/no-emr/platform/pkg/db"
+	"github.com/no-emr/platform/pkg/events"
 	"github.com/no-emr/platform/pkg/models"
 )
 
@@ -453,10 +455,17 @@ func (s *Service) Grant(ctx context.Context, caller Caller, patientID string, re
 	}
 	var id string
 	err = s.db.WithTenant(ctx, d.TenantID, func(tx db.Tx) error {
-		return tx.QueryRow(ctx, `
+		if err := tx.QueryRow(ctx, `
 			INSERT INTO access_grant (tenant_id, patient_id, principal_id, role, scope, can_write, starts_at, expires_at, granted_by)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id::text`,
-			d.TenantID, d.PatientID, req.PrincipalID, req.Role, req.Scope, req.CanWrite, starts, req.ExpiresAt, caller.ActorID).Scan(&id)
+			d.TenantID, d.PatientID, req.PrincipalID, req.Role, req.Scope, req.CanWrite, starts, req.ExpiresAt, caller.ActorID).Scan(&id); err != nil {
+			return err
+		}
+		return outbox.Emit(ctx, tx, d.TenantID, &events.GrantChanged{
+			Envelope: events.NewEnvelope(events.TypeGrantCreated, d.TenantID, now),
+			Action:   events.Action{PatientID: d.PatientID, By: caller.ActorID},
+			GrantID:  id, PrincipalID: req.PrincipalID, Role: req.Role, Scope: req.Scope, ExpiresAt: req.ExpiresAt,
+		})
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
@@ -527,9 +536,11 @@ func (s *Service) Revoke(ctx context.Context, caller Caller, patientID, grantID 
 		return nil, fmt.Errorf("%w: the grant has already ended", ErrConflict)
 	}
 	err = s.db.WithTenant(ctx, d.TenantID, func(tx db.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO grant_revocation (grant_id, tenant_id, revoked_by) VALUES ($1, $2, $3)`,
-			grantID, d.TenantID, caller.ActorID)
-		return err
+		if _, err := tx.Exec(ctx, `INSERT INTO grant_revocation (grant_id, tenant_id, revoked_by) VALUES ($1, $2, $3)`,
+			grantID, d.TenantID, caller.ActorID); err != nil {
+			return err
+		}
+		return emitRevoked(ctx, tx, d, caller.ActorID, g, s.now())
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -539,6 +550,27 @@ func (s *Service) Revoke(ctx context.Context, caller Caller, patientID, grantID 
 		return nil, fmt.Errorf("revoke: %w", err)
 	}
 	return s.grant(ctx, d, grantID)
+}
+
+// emitRevoked reports an ended grant: as share.revoked when it is the grant
+// behind a share link, otherwise as grant.revoked
+func emitRevoked(ctx context.Context, tx db.Tx, d *Decision, by string, g *Grant, now time.Time) error {
+	action := events.Action{PatientID: d.PatientID, By: by}
+	var shareID string
+	err := tx.QueryRow(ctx, `SELECT id::text FROM share WHERE tenant_id = $1 AND grant_id::text = $2`, d.TenantID, g.GrantID).Scan(&shareID)
+	switch {
+	case err == nil:
+		return outbox.Emit(ctx, tx, d.TenantID, &events.ShareChanged{
+			Envelope: events.NewEnvelope(events.TypeShareRevoked, d.TenantID, now), Action: action,
+			ShareID: shareID, GrantID: g.GrantID, Reason: events.ShareEndedByOwner,
+		})
+	case !errors.Is(err, sql.ErrNoRows):
+		return err
+	}
+	return outbox.Emit(ctx, tx, d.TenantID, &events.GrantChanged{
+		Envelope: events.NewEnvelope(events.TypeGrantRevoked, d.TenantID, now), Action: action,
+		GrantID: g.GrantID, PrincipalID: g.PrincipalID, Role: g.Role, Scope: g.Scope, ExpiresAt: g.ExpiresAt,
+	})
 }
 
 // LogEntry is one read of the record

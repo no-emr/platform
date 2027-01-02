@@ -21,7 +21,7 @@ GOFMT := $(GOCMD) fmt
 
 .DEFAULT_GOAL := help
 
-.PHONY: help
+.PHONY: help fhir-validate
 help: ## Display this help screen
 	@grep -E '^[a-zA-Z_%-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-24s\033[0m %s\n", $$1, $$2}'
 
@@ -112,6 +112,14 @@ eval: ## Measure extraction on synthetic documents with the configured model (AI
 ## Code quality
 
 .PHONY: fmt
+FHIR_VALIDATOR_VERSION ?= 7.0.11
+fhir-validate: ## Check the FHIR view of a sample record with the HL7 FHIR validator (needs Java 17+)
+	@mkdir -p .cache/fhir
+	@[ -f .cache/fhir/validator_cli-$(FHIR_VALIDATOR_VERSION).jar ] || curl -fsSL -o .cache/fhir/validator_cli-$(FHIR_VALIDATOR_VERSION).jar \
+		https://github.com/hapifhir/org.hl7.fhir.core/releases/download/$(FHIR_VALIDATOR_VERSION)/validator_cli.jar
+	NOEMR_FHIR_SAMPLE=$(GOBASE)/.cache/fhir/sample.json $(GOTEST) -count=1 -run TestWriteFHIRSample ./internal/export/
+	java -jar .cache/fhir/validator_cli-$(FHIR_VALIDATOR_VERSION).jar .cache/fhir/sample.json -version 4.0.1 -tx n/a -level errors
+
 fmt: ## Format Go code
 	gofmt -w .
 

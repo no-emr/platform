@@ -6,6 +6,7 @@ package outbox
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -23,6 +24,18 @@ func Insert(ctx context.Context, tx db.Tx, tenantID string, key, payload []byte)
 		return fmt.Errorf("insert outbox event: %w", err)
 	}
 	return nil
+}
+
+// Keyed is an event with its bus key
+type Keyed interface{ Key() []byte }
+
+// Emit encodes an event and stores it inside the transaction of the change it describes
+func Emit(ctx context.Context, tx db.Tx, tenantID string, event Keyed) error {
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return fmt.Errorf("encode event: %w", err)
+	}
+	return Insert(ctx, tx, tenantID, event.Key(), payload)
 }
 
 const (

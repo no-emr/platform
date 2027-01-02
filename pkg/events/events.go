@@ -17,6 +17,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Event types
@@ -33,10 +35,38 @@ const (
 	TypeLinkRetracted = "link.retracted"
 	// TypeFactReviewed: a person confirmed or rejected a fact
 	TypeFactReviewed = "fact.reviewed"
+
+	// TypeDocumentRemoved: the owner removed a document, its file and the facts from it
+	TypeDocumentRemoved = "document.removed"
+	// TypeInboxAccepted: the owner accepted a held document; it is queued for extraction
+	TypeInboxAccepted = "inbox.accepted"
+	// TypeGrantCreated and TypeGrantRevoked: access to the record was given or ended
+	TypeGrantCreated = "grant.created"
+	TypeGrantRevoked = "grant.revoked"
+	// TypeShareCreated, TypeShareOpened and TypeShareRevoked: a share link was
+	// made, opened with the right passcode, or ended (by the owner, or because
+	// a document it cites was removed)
+	TypeShareCreated = "share.created"
+	TypeShareOpened  = "share.opened"
+	TypeShareRevoked = "share.revoked"
+	// TypeDeletionRequested and TypeDeletionCancelled: the record was locked
+	// for erasure, or unlocked within the window
+	TypeDeletionRequested = "deletion.requested"
+	TypeDeletionCancelled = "deletion.cancelled"
+	// TypeRecordErased: the record and everything in it were erased. Its
+	// webhooks go with it, so this event reaches the events topic only.
+	TypeRecordErased = "record.erased"
 )
 
 // Types lists every event type
-var Types = []string{TypeExtractionCompleted, TypeFactsRecorded, TypeFactCorrected, TypeLinkAdded, TypeLinkRetracted, TypeFactReviewed}
+var Types = []string{TypeExtractionCompleted, TypeFactsRecorded, TypeFactCorrected, TypeLinkAdded, TypeLinkRetracted, TypeFactReviewed,
+	TypeDocumentRemoved, TypeInboxAccepted, TypeGrantCreated, TypeGrantRevoked, TypeShareCreated, TypeShareOpened, TypeShareRevoked,
+	TypeDeletionRequested, TypeDeletionCancelled, TypeRecordErased}
+
+// NewEnvelope starts an event of eventType with a fresh ID
+func NewEnvelope(eventType, tenantID string, at time.Time) Envelope {
+	return Envelope{Type: eventType, EventID: uuid.NewString(), TenantID: tenantID, OccurredAt: at.UTC()}
+}
 
 // Extraction statuses
 const (
@@ -146,6 +176,86 @@ type LinkChanged struct {
 	SourceFactID string `json:"source_fact_id"`
 	TargetFactID string `json:"target_fact_id"`
 }
+
+// Action says whose record changed and who changed it. By is the acting
+// principal, key (key:<id>) or share link (share:<id>).
+type Action struct {
+	PatientID string `json:"patient_id"`
+	By        string `json:"by"`
+}
+
+// Key orders events on the bus: all changes to one patient's record go to one partition
+func (a Action) Key() []byte { return []byte(a.PatientID) }
+
+// DocumentRemoved reports a removed document (document.removed)
+type DocumentRemoved struct {
+	Envelope
+	Action
+
+	SourceID     string `json:"source_id"`
+	FactsRemoved int    `json:"facts_removed"`
+}
+
+// InboxAccepted reports a held document released for extraction (inbox.accepted).
+// Its extraction.completed follows.
+type InboxAccepted struct {
+	Envelope
+	Action
+
+	SourceID string `json:"source_id"`
+}
+
+// GrantChanged reports a grant given or ended (grant.created, grant.revoked).
+// Grants behind share links are reported as share events instead.
+type GrantChanged struct {
+	Envelope
+	Action
+
+	GrantID     string     `json:"grant_id"`
+	PrincipalID string     `json:"principal_id"`
+	Role        string     `json:"role"`
+	Scope       string     `json:"scope"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+}
+
+// Share end reasons
+const (
+	ShareEndedByOwner   = "ended"
+	ShareEndedByRemoval = "document_removed"
+)
+
+// ShareChanged reports a share link made, opened or ended (share.created,
+// share.opened, share.revoked). It never carries the key, the passcode or the
+// name a viewer typed.
+type ShareChanged struct {
+	Envelope
+	Action
+
+	ShareID   string     `json:"share_id"`
+	GrantID   string     `json:"grant_id,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// Reason is why a share ended: ended, document_removed
+	Reason string `json:"reason,omitempty"`
+}
+
+// DeletionChanged reports a deletion requested or cancelled
+// (deletion.requested, deletion.cancelled)
+type DeletionChanged struct {
+	Envelope
+	Action
+
+	// EraseAfter is when the record will be erased unless cancelled
+	EraseAfter *time.Time `json:"erase_after,omitempty"`
+}
+
+// RecordErased reports an erased record (record.erased). The tenant ID in
+// the envelope names it; nothing else about it remains.
+type RecordErased struct {
+	Envelope
+}
+
+// Key orders events on the bus
+func (e *RecordErased) Key() []byte { return []byte(e.TenantID) }
 
 // Decode reads the envelope of any event. Use its Type to choose the struct to
 // unmarshal into.

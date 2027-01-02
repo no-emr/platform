@@ -16,7 +16,9 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/no-emr/platform/internal/access"
+	"github.com/no-emr/platform/internal/outbox"
 	"github.com/no-emr/platform/pkg/db"
+	"github.com/no-emr/platform/pkg/events"
 )
 
 // Sender labels on every document
@@ -256,9 +258,15 @@ func (s *Service) Accept(ctx context.Context, d *access.Decision, sourceID strin
 			holdID.String, d.TenantID, d.Caller.ActorID); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE source_document SET processing_status = 'pending' WHERE tenant_id = $1 AND id::text = $2`,
-			d.TenantID, sourceID)
-		return err
+		if _, err = tx.Exec(ctx, `UPDATE source_document SET processing_status = 'pending' WHERE tenant_id = $1 AND id::text = $2`,
+			d.TenantID, sourceID); err != nil {
+			return err
+		}
+		return outbox.Emit(ctx, tx, d.TenantID, &events.InboxAccepted{
+			Envelope: events.NewEnvelope(events.TypeInboxAccepted, d.TenantID, s.now()),
+			Action:   events.Action{PatientID: d.PatientID, By: d.Caller.ActorID},
+			SourceID: sourceID,
+		})
 	})
 	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrNotHeld) {
 		return nil, err

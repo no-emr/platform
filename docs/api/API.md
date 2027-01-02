@@ -117,7 +117,7 @@ The four read endpoints answer exactly as the MCP tools `get_facts`, `get_relate
 
 When other sources recorded the same item differently, they are listed beside it in `also_recorded`. Nothing is judged or merged.
 
-`GET /v1/patients/{id}/fhir` returns current facts as a FHIR R4 `collection` Bundle (`application/fhir+json`), for systems that read FHIR. It is a view, not the archive, and it is in the access log. It has not been checked against a FHIR validator or the International Patient Summary profile.
+`GET /v1/patients/{id}/fhir` returns current facts as a FHIR R4 `collection` Bundle (`application/fhir+json`), for systems that read FHIR. It is a view, not the archive, and it is in the access log. CI checks a sample record's view with the HL7 FHIR validator against base R4 (`make fhir-validate`); it is not checked against the International Patient Summary or any other profile.
 
 | Fact type | Resource |
 |---|---|
@@ -127,12 +127,16 @@ When other sources recorded the same item differently, they are listed beside it
 | `FACT_LAB`, `FACT_VITAL` | `Observation` with the value and unit as written; `status` is `unknown` |
 | `FACT_IMMUNIZATION` | `Immunization` |
 | `FACT_PROCEDURE` | `Procedure`; `status` is `unknown` |
+| `FACT_ENCOUNTER` | `Encounter`: the wording in `type`, the visit class as a v3 code when the wording names one (otherwise `UNK`), `reasonCode`, `period`; `status` as stated, otherwise `unknown` |
+| `FACT_INSTRUCTION` | `CarePlan`: the wording as `title`, activities as written; `status` as stated, otherwise `unknown`; `intent` as stated, otherwise `plan` |
+| `FACT_IMAGING_REPORT` | `DiagnosticReport` in the `RAD` category, with the conclusion as written |
+| Any fact about a relative (`subject` is `family`) | `FamilyMemberHistory`: the relative as written, one condition with its onset and outcome as written; `status` is `partial` |
 
 - The source's wording is `code.text` (or `medicationCodeableConcept.text`, `vaccineCode.text`). Codings are only the codes the source gave (`external_codes`); codes from tag mappings are never added, since none is verified.
 - Polarity: `absent` is `refuted`, `possible` is `provisional`, `unknown` is `unconfirmed`. `present` sets no verification status, since it means a source said so, not that anyone confirmed it. An absent medication is `not-taken`, an absent immunization or procedure `not-done`.
-- Dates are the fact's stated or document date. A fact with only a received time has none; an immunization then says `date not recorded`. An unknown allergy status is a `data-absent-reason` of `unknown`.
+- Dates are the fact's stated or document date. A fact with only a received time has none; an immunization then says `date not recorded`. An allergy a source states without saying it resolved is `active`: FHIR requires a clinical status and has no `unknown`.
 - A fact that failed a safety check and is not confirmed carries a `note` naming the reasons.
-- Left out, and counted in the `NoEMR-Facts-Not-Carried` header: other fact types (symptoms, encounters, instructions and the rest), family history, "no known allergies" (FHIR needs a coded concept for it), and immunizations of uncertain polarity.
+- Left out, and counted in the `NoEMR-Facts-Not-Carried` header: other fact types (symptoms, devices, social history and the rest), negatives that FHIR needs a coded concept for ("no known allergies", "no family history of cancer", an instruction not to do something), and immunizations of uncertain polarity.
 
 - Parameters go in the query string under the same names. Lists are comma-separated or repeated: `fact_types=FACT_LAB,FACT_VITAL`.
 - An unknown or malformed parameter is a 400. A mistyped filter never silently returns the wrong part of a record.
@@ -182,8 +186,16 @@ Over the limit, the API answers 429 `RATE_LIMITED` with a `Retry-After` header i
 | `fact.corrected` | A fact got a new version | `source_id`, `fact_id`, `superseded_fact_id` |
 | `fact.reviewed` | A person confirmed or rejected a fact | `fact_id`, `review_id`, `decision` |
 | `link.added`, `link.retracted` | A link between existing facts changed | `link_id`, `link_type`, `source_fact_id`, `target_fact_id` |
+| `document.removed` | The owner removed a document, its file and the facts from it | `source_id`, `facts_removed` |
+| `inbox.accepted` | The owner accepted a held document; its `extraction.completed` follows | `source_id` |
+| `grant.created`, `grant.revoked` | Access to the record was given or ended | `grant_id`, `principal_id`, `role`, `scope`, `expires_at` |
+| `share.created`, `share.opened`, `share.revoked` | A share link was made, opened with the right passcode, or ended | `share_id`, `grant_id`, `expires_at`; `reason` when ended (`ended`, `document_removed`) |
+| `deletion.requested`, `deletion.cancelled` | The record was locked for erasure, or unlocked in time | `erase_after` when requested |
+| `record.erased` | The record was erased | nothing: the envelope's `tenant_id` names it |
 
-Every event has `type`, `event_id`, `tenant_id` and `occurred_at`. Changes also have `patient_id`, `origin` (`api`, `agent`, `clinician`) and `recorded_by` (the key that wrote, so a client can skip its own changes). Facts extracted from a document are reported only by `extraction.completed`. Removing a document, grant and share changes, and deletion publish no event yet.
+Every event has `type`, `event_id`, `tenant_id` and `occurred_at`. Changes to facts and links also have `patient_id`, `origin` (`api`, `agent`, `clinician`) and `recorded_by` (the key that wrote, so a client can skip its own changes). Removals, grants, shares and deletion have `patient_id` and `by`: the acting person (`principal:<id>`), key (`key:<id>`) or share link (`share:<id>`). Facts extracted from a document are reported only by `extraction.completed`. Grants behind share links are reported only as share events. Share events never carry the key, the passcode or the name a viewer typed.
+
+`record.erased` reaches the events topic only: the record's webhooks are erased with it. It is published once, after erasure, and is not retried if the bus refuses it.
 
 ```json
 {"type": "fact.corrected", "event_id": "…", "tenant_id": "…", "occurred_at": "2026-12-01T09:30:00Z",

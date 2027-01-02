@@ -24,13 +24,13 @@ type FactReader interface {
 type FHIRBundle struct {
 	Bundle map[string]interface{}
 	// NotCarried counts current facts left out, by fact type: types FHIR
-	// resources here do not hold, family history, and negatives without a
-	// named item
+	// resources here do not hold, and negatives without a named item
 	NotCarried map[string]int
 }
 
 // fhirTypes are the fact types the view carries
-var fhirTypes = []string{"FACT_CONDITION", "FACT_ALLERGY", "FACT_MEDICATION", "FACT_LAB", "FACT_VITAL", "FACT_IMMUNIZATION", "FACT_PROCEDURE"}
+var fhirTypes = []string{"FACT_CONDITION", "FACT_ALLERGY", "FACT_MEDICATION", "FACT_LAB", "FACT_VITAL", "FACT_IMMUNIZATION", "FACT_PROCEDURE",
+	"FACT_ENCOUNTER", "FACT_INSTRUCTION", "FACT_IMAGING_REPORT", "FACT_FAMILY_HISTORY"}
 
 // codeSystems are the FHIR system URIs for codes a source gave. Codes from
 // tag mappings are never added: none is verified (ENVELOPE.md §4).
@@ -73,9 +73,14 @@ func BuildFHIR(ctx context.Context, facts FactReader, tenantID, patientID string
 		}
 	}
 	for _, f := range rows {
-		if !carried[f.FactType] || (f.Subject != "" && f.Subject != "patient") {
+		family := f.Subject == clinical.SubjectFamily
+		if !carried[f.FactType] || (f.Subject != "" && f.Subject != clinical.SubjectPatient && !family) {
 			out.NotCarried[f.FactType]++
 			continue
+		}
+		if family {
+			// About a relative, whatever its type: FamilyMemberHistory or nothing
+			f.FactType = "FACT_FAMILY_HISTORY"
 		}
 		res := resource(f, patientRef)
 		if res == nil {
@@ -132,13 +137,14 @@ func resource(f clinical.StoredFact, patientRef string) map[string]interface{} {
 		r["resourceType"] = "AllergyIntolerance"
 		r["patient"] = subject
 		r["code"] = concept(name, f.ExternalCodes)
-		// clinicalStatus must be present unless entered in error: an
-		// unknown one says so rather than guessing
-		if s := map[string]string{"active": "active", "resolved": "resolved"}[f.Status]; s != "" {
-			r["clinicalStatus"] = coded("http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", s)
-		} else {
-			r["clinicalStatus"] = absentReason()
+		// clinicalStatus must be present unless entered in error (ait-1),
+		// from a required value set with no "unknown": an allergy the source
+		// states without saying it resolved is active
+		status := "active"
+		if f.Status == "resolved" {
+			status = "resolved"
 		}
+		r["clinicalStatus"] = coded("http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", status)
 		if v := verification(f.Assertion); v != "" {
 			r["verificationStatus"] = coded("http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", v)
 		}
@@ -218,10 +224,202 @@ func resource(f clinical.StoredFact, patientRef string) map[string]interface{} {
 		if dated {
 			r["performedDateTime"] = date
 		}
+	case "FACT_ENCOUNTER":
+		r["resourceType"] = "Encounter"
+		r["subject"] = subject
+		r["status"] = encounterStatus(field(f.Data, "encounter_status"), f.Assertion)
+		r["class"] = encounterClass(field(f.Data, "encounter_type"))
+		types := []interface{}{concept(f.RawName, f.ExternalCodes)}
+		if stated := field(f.Data, "encounter_type"); stated != "" && r["class"].(map[string]interface{})["code"] == "UNK" {
+			types = append(types, map[string]interface{}{"text": stated}) // the wording a class could not carry
+		}
+		r["type"] = types
+		if reason := field(f.Data, "reason"); reason != "" {
+			r["reasonCode"] = []interface{}{map[string]interface{}{"text": reason}}
+		}
+		start := firstField(f.Data, "encounter_date", "date")
+		if start == "" && dated {
+			start = date
+		}
+		if p := period(start, field(f.Data, "end_date")); p != nil {
+			r["period"] = p
+		}
+	case "FACT_INSTRUCTION":
+		if f.Assertion == "absent" {
+			return nil // an instruction not to do something needs a coded activity
+		}
+		r["resourceType"] = "CarePlan"
+		r["subject"] = subject
+		r["status"] = oneOf(field(f.Data, "plan_status"), "unknown", "draft", "active", "on-hold", "revoked", "completed")
+		r["intent"] = oneOf(field(f.Data, "intent"), "plan", "proposal", "order", "option")
+		r["title"] = f.RawName
+		if d := field(f.Data, "description"); d != "" {
+			r["description"] = d
+		}
+		var acts []interface{}
+		for _, a := range stringList(f.Data["activities"]) {
+			acts = append(acts, map[string]interface{}{"detail": map[string]interface{}{"description": a, "status": "unknown"}})
+		}
+		if len(acts) > 0 {
+			r["activity"] = acts
+		}
+		if p := period(field(f.Data, "start_date"), field(f.Data, "end_date")); p != nil {
+			r["period"] = p
+		}
+		if dated {
+			r["created"] = date
+		}
+	case "FACT_IMAGING_REPORT":
+		r["resourceType"] = "DiagnosticReport"
+		r["subject"] = subject
+		r["category"] = []interface{}{coded("http://terminology.hl7.org/CodeSystem/v2-0074", "RAD")}
+		r["code"] = concept(f.RawName, f.ExternalCodes)
+		status := oneOf(field(f.Data, "report_status"), "unknown", "registered", "partial", "preliminary", "final", "amended", "corrected", "appended", "cancelled")
+		if f.Assertion == "absent" {
+			status = "cancelled"
+		}
+		r["status"] = status
+		if c := field(f.Data, "conclusion"); c != "" {
+			r["conclusion"] = c
+		}
+		if findings := field(f.Data, "findings"); findings != "" {
+			r["conclusionCode"] = []interface{}{map[string]interface{}{"text": findings}}
+		}
+		when := field(f.Data, "date")
+		if when == "" && dated {
+			when = date
+		}
+		if when != "" {
+			r["effectiveDateTime"] = when
+		}
+	case "FACT_FAMILY_HISTORY":
+		if f.Assertion == "absent" || f.Assertion == "unknown" {
+			return nil // "no family history of X" needs a coded concept in FHIR
+		}
+		relative := firstField(f.Data, "relative", "family_member")
+		name := firstField(f.Data, "condition")
+		if name == "" {
+			name = f.RawName
+		}
+		r["resourceType"] = "FamilyMemberHistory"
+		r["patient"] = subject
+		r["status"] = "partial"
+		if relative == "" {
+			relative = "relative not recorded"
+		}
+		r["relationship"] = map[string]interface{}{"text": relative}
+		c := map[string]interface{}{"code": concept(name, f.ExternalCodes)}
+		if onset := firstField(f.Data, "onset_age", "age_at_diagnosis", "onset"); onset != "" {
+			c["onsetString"] = onset
+		}
+		if outcome := field(f.Data, "outcome"); outcome != "" {
+			c["outcome"] = map[string]interface{}{"text": outcome}
+		}
+		if died, ok := f.Data["contributed_to_death"].(bool); ok {
+			c["contributedToDeath"] = died
+		}
+		r["condition"] = []interface{}{c}
+		if when := field(f.Data, "date"); when != "" {
+			r["date"] = when
+		} else if dated {
+			r["date"] = date
+		}
 	default:
 		return nil
 	}
 	return r
+}
+
+// encounterStatus maps a stated visit status; a visit a document reports
+// without one is unknown, not finished
+func encounterStatus(stated, assertion string) string {
+	if assertion == "absent" {
+		return "cancelled"
+	}
+	return oneOf(stated, "unknown", "planned", "arrived", "triaged", "in-progress", "onleave", "finished", "cancelled")
+}
+
+// actCodes are HL7 v3 ActEncounterCode values for visit types as sources word them
+var actCodes = map[string][2]string{
+	"ambulatory": {"AMB", "ambulatory"}, "office_visit": {"AMB", "ambulatory"}, "outpatient": {"AMB", "ambulatory"}, "clinic": {"AMB", "ambulatory"},
+	"emergency": {"EMER", "emergency"}, "inpatient": {"IMP", "inpatient encounter"}, "admission": {"IMP", "inpatient encounter"},
+	"virtual": {"VR", "virtual"}, "telehealth": {"VR", "virtual"}, "teleconsultation": {"VR", "virtual"},
+	"home": {"HH", "home health"}, "home_visit": {"HH", "home health"},
+}
+
+// encounterClass is the visit's class: a v3 code when the wording names
+// one, otherwise unknown (the wording is kept in Encounter.type)
+func encounterClass(stated string) map[string]interface{} {
+	key := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(stated), " ", "_"))
+	if c, ok := actCodes[key]; ok {
+		return map[string]interface{}{"system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": c[0], "display": c[1]}
+	}
+	return map[string]interface{}{"system": "http://terminology.hl7.org/CodeSystem/v3-NullFlavor", "code": "UNK", "display": "unknown"}
+}
+
+// period is a FHIR Period from dates as written; nil when neither is a date
+func period(start, end string) map[string]interface{} {
+	p := map[string]interface{}{}
+	if isDate(start) {
+		p["start"] = start
+	}
+	if isDate(end) {
+		p["end"] = end
+	}
+	if len(p) == 0 {
+		return nil
+	}
+	return p
+}
+
+// isDate accepts the FHIR date forms: YYYY, YYYY-MM, YYYY-MM-DD, or a dateTime
+func isDate(s string) bool {
+	for _, layout := range []string{"2006", "2006-01", "2006-01-02", time.RFC3339} {
+		if _, err := time.Parse(layout, s); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// oneOf returns v when it is one of allowed, else fallback
+func oneOf(v, fallback string, allowed ...string) string {
+	v = strings.ToLower(strings.TrimSpace(v))
+	for _, a := range allowed {
+		if v == a {
+			return v
+		}
+	}
+	return fallback
+}
+
+func firstField(data map[string]interface{}, keys ...string) string {
+	for _, k := range keys {
+		if v := field(data, k); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// stringList reads a list of strings from data
+func stringList(v interface{}) []string {
+	var out []string
+	switch l := v.(type) {
+	case []interface{}:
+		for _, x := range l {
+			if s, ok := x.(string); ok && strings.TrimSpace(s) != "" {
+				out = append(out, strings.TrimSpace(s))
+			}
+		}
+	case []string:
+		for _, s := range l {
+			if strings.TrimSpace(s) != "" {
+				out = append(out, strings.TrimSpace(s))
+			}
+		}
+	}
+	return out
 }
 
 // verification is the FHIR verification status for a polarity; present
@@ -268,11 +466,6 @@ func concept(wording string, codes map[string]string) map[string]interface{} {
 
 func coded(system, code string) map[string]interface{} {
 	return map[string]interface{}{"coding": []interface{}{map[string]interface{}{"system": system, "code": code}}}
-}
-
-func absentReason() map[string]interface{} {
-	return map[string]interface{}{"extension": []interface{}{map[string]interface{}{
-		"url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown"}}}
 }
 
 // note marks a fact a safety check flagged and nobody has confirmed

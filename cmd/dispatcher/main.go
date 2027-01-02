@@ -84,7 +84,7 @@ func main() {
 	defer store.Close()
 	artifacts := vault.NewArtifactStore(store, keys)
 	records := tenant.NewService(tenant.NewStore(database)).WithKeys(keys).WithArtifacts(artifacts)
-	eraser := erase.New(database, artifacts, records, cfg.API.DeletionWindow)
+	eraser := erase.New(database, artifacts, records, cfg.API.DeletionWindow).WithPublisher(publisher)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

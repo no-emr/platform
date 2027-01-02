@@ -21,7 +21,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/no-emr/platform/internal/access"
+	"github.com/no-emr/platform/internal/outbox"
 	"github.com/no-emr/platform/pkg/db"
+	"github.com/no-emr/platform/pkg/events"
 )
 
 // Errors a caller maps to responses
@@ -194,7 +196,11 @@ func (s *Service) Create(ctx context.Context, d *access.Decision, req NewShare) 
 				return err
 			}
 		}
-		return nil
+		return outbox.Emit(ctx, tx, d.TenantID, &events.ShareChanged{
+			Envelope: events.NewEnvelope(events.TypeShareCreated, d.TenantID, out.CreatedAt),
+			Action:   events.Action{PatientID: d.PatientID, By: d.Caller.ActorID},
+			ShareID:  shareID, GrantID: grantID, ExpiresAt: &out.ExpiresAt,
+		})
 	})
 	if err != nil {
 		_ = s.artifacts.Delete(ctx, d.TenantID, objectID(shareID))
@@ -384,6 +390,17 @@ func (s *Service) Open(ctx context.Context, l *Link, passcode, viewerName string
 	data, err := s.artifacts.Get(ctx, l.TenantID, objectID(l.ShareID))
 	if err != nil {
 		return nil, fmt.Errorf("load share copy: %w", err)
+	}
+	// The opening is already in the access log; the event tells the owner's apps
+	err = s.db.WithTenant(ctx, l.TenantID, func(tx db.Tx) error {
+		return outbox.Emit(ctx, tx, l.TenantID, &events.ShareChanged{
+			Envelope: events.NewEnvelope(events.TypeShareOpened, l.TenantID, s.now()),
+			Action:   events.Action{PatientID: l.PatientID, By: access.ShareCaller(l.PrincipalID, l.ShareID).ActorID},
+			ShareID:  l.ShareID,
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("record share opening: %w", err)
 	}
 	return data, nil
 }

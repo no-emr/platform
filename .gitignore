@@ -125,3 +125,4 @@ CLAUDE.md
 
 # Record exports hold a person's whole record (noemr export)
 *.zip
+.cache/
