@@ -22,12 +22,28 @@ type PostgresDB struct {
 
 // NewPostgres creates a new PostgreSQL database connection
 func NewPostgres(cfg config.DatabaseConfig) (*PostgresDB, error) {
+	src, err := passwordSourceFor(context.Background(), cfg)
+	if err != nil {
+		return nil, err
+	}
+	return newPostgres(cfg, src)
+}
+
+func newPostgres(cfg config.DatabaseConfig, src passwordSource) (*PostgresDB, error) {
 	// Open database connection
 	connConfig, err := pgx.ParseConfig(cfg.DSN)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}
-	db := stdlib.OpenDB(*connConfig, stdlib.OptionAfterConnect(scanTimesInUTC))
+	opts := []stdlib.OptionOpenDB{stdlib.OptionAfterConnect(scanTimesInUTC)}
+	if src != nil {
+		before, err := withPasswordSource(connConfig, src)
+		if err != nil {
+			return nil, err
+		}
+		opts = append(opts, stdlib.OptionBeforeConnect(before))
+	}
+	db := stdlib.OpenDB(*connConfig, opts...)
 
 	// Configure connection pool
 	db.SetMaxOpenConns(cfg.MaxOpenConns)
@@ -45,6 +61,7 @@ func NewPostgres(cfg config.DatabaseConfig) (*PostgresDB, error) {
 	}
 
 	logger.Info("postgresql connection established",
+		zap.String("auth", authName(cfg.Auth)),
 		zap.Int("max_open_conns", cfg.MaxOpenConns),
 		zap.Int("max_idle_conns", cfg.MaxIdleConns),
 	)
@@ -53,6 +70,13 @@ func NewPostgres(cfg config.DatabaseConfig) (*PostgresDB, error) {
 		db:      db,
 		appRole: cfg.AppRole,
 	}, nil
+}
+
+func authName(a string) string {
+	if a == "" {
+		return AuthPassword
+	}
+	return a
 }
 
 // scanTimesInUTC returns timestamptz values in UTC, not in the server's

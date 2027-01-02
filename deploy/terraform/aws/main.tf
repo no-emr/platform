@@ -152,6 +152,23 @@ data "aws_iam_policy_document" "platform" {
   }
 }
 
+# rds-db:connect lets the pods sign in as the service role with IAM tokens
+data "aws_iam_policy_document" "db_connect" {
+  count = var.create_database && var.db_iam_auth ? 1 : 0
+  statement {
+    sid       = "DatabaseSignIn"
+    actions   = ["rds-db:connect"]
+    resources = ["arn:aws:rds-db:${var.region}:${data.aws_caller_identity.current.account_id}:dbuser:${aws_db_instance.db[0].resource_id}/${var.db_service_role}"]
+  }
+}
+
+resource "aws_iam_role_policy" "db_connect" {
+  count  = var.create_database && var.db_iam_auth ? 1 : 0
+  name   = "database-sign-in"
+  role   = aws_iam_role.platform.id
+  policy = data.aws_iam_policy_document.db_connect[0].json
+}
+
 resource "aws_iam_role_policy" "platform" {
   role   = aws_iam_role.platform.id
   policy = data.aws_iam_policy_document.platform.json
@@ -198,13 +215,16 @@ resource "aws_db_instance" "db" {
   db_name                     = "noemr"
   username                    = "noemr_owner"
   manage_master_user_password = true
-  db_subnet_group_name        = aws_db_subnet_group.db[0].name
-  vpc_security_group_ids      = [aws_security_group.db[0].id]
-  parameter_group_name        = aws_db_parameter_group.db[0].name
-  backup_retention_period     = 7
-  deletion_protection         = var.deletion_protection
-  skip_final_snapshot         = !var.deletion_protection
-  final_snapshot_identifier   = var.deletion_protection ? "${var.name}-final" : null
-  auto_minor_version_upgrade  = true
-  copy_tags_to_snapshot       = true
+  # The master user is for setup only (deploy/sql/service-role.sql); the
+  # services sign in with IAM tokens when db_iam_auth is on
+  iam_database_authentication_enabled = var.db_iam_auth
+  db_subnet_group_name                = aws_db_subnet_group.db[0].name
+  vpc_security_group_ids              = [aws_security_group.db[0].id]
+  parameter_group_name                = aws_db_parameter_group.db[0].name
+  backup_retention_period             = 7
+  deletion_protection                 = var.deletion_protection
+  skip_final_snapshot                 = !var.deletion_protection
+  final_snapshot_identifier           = var.deletion_protection ? "${var.name}-final" : null
+  auto_minor_version_upgrade          = true
+  copy_tags_to_snapshot               = true
 }

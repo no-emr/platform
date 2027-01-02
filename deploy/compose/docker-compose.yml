@@ -1,8 +1,9 @@
 # NoEMR platform on one host, for production. Not the development stack
 # (that is the docker-compose.yml at the repository root).
 #
-# - PostgreSQL is yours: a managed database (RDS, Cloud SQL, Azure) or your
-#   own server, reached by DATABASE_URL.
+# - PostgreSQL 16 is a managed database (RDS, Cloud SQL, Azure) or your own
+#   server, reached by DATABASE_URL; or, with COMPOSE_PROFILES=db, one run
+#   here with nightly backups to ./backups (./init-secrets.sh --with-db).
 # - Secrets are files in ./secrets, mounted read-only and read through the
 #   *_FILE settings; nothing secret is in the environment or this file.
 # - Caddy terminates TLS with a certificate it obtains for API_HOST and
@@ -40,6 +41,9 @@ services:
     environment:
       <<: *secret-env
       SERVICE_NAME: migrate
+    depends_on:
+      # Only with the db profile; an external database needs nothing here
+      db: { condition: service_healthy, required: false }
 
   api:
     <<: [*service, *secrets]
@@ -100,13 +104,60 @@ services:
       - caddy-config:/config
     depends_on: [api, mcp-server]
 
+  # PostgreSQL on this host (COMPOSE_PROFILES=db). Not published: only the
+  # services on this network reach it.
+  db:
+    image: postgres:16
+    profiles: [db]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: noemr
+      POSTGRES_USER: noemr
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_INITDB_ARGS: --data-checksums
+    secrets: [db_password]
+    shm_size: 256mb
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "noemr", "-d", "noemr"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  # Nightly dumps of the bundled database to ./backups (backup.sh)
+  backup:
+    image: postgres:16
+    profiles: [db]
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: noemr
+      PGDATABASE: noemr
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    secrets: [db_password]
+    volumes:
+      - ./backups:/backups
+      - ./backup.sh:/backup.sh:ro
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      # The first dump holds the migrated schema
+      migrate: { condition: service_completed_successfully }
+
 secrets:
   database_url: { file: ./secrets/database_url }
+  db_password: { file: ./secrets/db_password }
   vault_local_kek: { file: ./secrets/vault_local_kek }
   admin_tokens: { file: ./secrets/admin_tokens }
   claude_api_key: { file: ./secrets/claude_api_key }
 
 volumes:
+  db:
   # Stored originals, sealed by the vault. With STORAGE_BACKEND=s3 or gcs it stays empty.
   sources:
   caddy-data:

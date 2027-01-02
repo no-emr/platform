@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Writes ./secrets for deploy/compose, once. Back up vault_local_kek apart
 # from the database: without it, encrypted data cannot be read.
+#   ./init-secrets.sh             # an external database: asks for DATABASE_URL
+#   ./init-secrets.sh --with-db   # the bundled PostgreSQL (COMPOSE_PROFILES=db)
 set -euo pipefail
 cd "$(dirname "$0")"
 # The directory keeps other users of this host out; the files stay readable
@@ -16,7 +18,14 @@ if [ ! -s secrets/admin_tokens ]; then
   write admin_tokens "$(printf '%s' "$token" | openssl dgst -sha256 -r | cut -d' ' -f1)"
   echo "Operator token (shown once; store it in your password manager): $token"
 fi
-if [ ! -s secrets/database_url ]; then
+# --with-db: PostgreSQL runs on this host (COMPOSE_PROFILES=db); otherwise
+# the URL of yours is asked for
+write db_password "$(openssl rand -hex 24)"
+if [ "${1:-}" = "--with-db" ]; then
+  # The database is on the Compose network only, never published
+  write database_url "postgres://noemr:$(cat secrets/db_password)@db:5432/noemr?sslmode=disable"
+  grep -qs '^COMPOSE_PROFILES=db' .env || echo "Set COMPOSE_PROFILES=db in .env to run the database here"
+elif [ ! -s secrets/database_url ]; then
   read -r -p "DATABASE_URL (postgres://user:password@host:5432/db?sslmode=verify-full): " url
   write database_url "$url"
 fi

@@ -1,5 +1,5 @@
-# NoEMR platform. PostgreSQL is external (RDS, Cloud SQL, your own): this
-# chart does not run a database. See deploy/README.md.
+# NoEMR platform. PostgreSQL is external (RDS, Cloud SQL, your own) by
+# default; postgresql.enabled runs one in the cluster. See deploy/README.md.
 
 image:
   registry: ghcr.io/no-emr
@@ -25,6 +25,9 @@ config:
   CLAUDE_MODEL: claude-opus-5-5
   WEBHOOK_ALLOW_PRIVATE: "false"
   NOEMR_DELETION_WINDOW: 72h
+  # Database sign-in: password (in database_url), aws-iam (RDS) or gcp-iam
+  # (Cloud SQL); with IAM, database_url carries no password (deploy/README.md)
+  DB_AUTH: password
 
 # Secrets, mounted as files and read through *_FILE settings. Name a Secret
 # you manage (External Secrets, Sealed Secrets, the cloud's secret store
@@ -46,9 +49,11 @@ secrets:
   #   database_url: postgres://user:pass@host:5432/noemr?sslmode=verify-full
   #   vault_local_kek: <openssl rand -base64 32>
   #   admin_tokens: <sha256 hex of the operator token: api hash-token TOKEN>
-  # database_url: every service and the migration connect as the database
-  # owner; row-level security applies because each tenant transaction runs
-  # as noemr_app (SET LOCAL ROLE), which the first migration creates
+  # database_url: every service and the migration connect as one role that
+  # owns the tables; row-level security applies because each tenant
+  # transaction runs as noemr_app (SET LOCAL ROLE). With DB_AUTH=aws-iam or
+  # gcp-iam it carries no password (deploy/README.md). With
+  # postgresql.enabled the chart makes it: leave it out.
 
 serviceAccount:
   create: true
@@ -94,6 +99,29 @@ migrate:
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { memory: 512Mi }
+
+# PostgreSQL 16 in the cluster: one pod with a volume and nightly dumps. For
+# a single-node or trial install; use a managed database (RDS, Cloud SQL) or
+# an operator such as CloudNativePG for replicas and point-in-time recovery.
+# The chart makes the password and database_url: leave database_url out of
+# the Secret.
+postgresql:
+  enabled: false
+  image: postgres:16
+  storage:
+    size: 20Gi
+    storageClass: ""
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  # pg_dump to a volume that outlives the release. A dump holds the
+  # database, not the vault key: keep both, in different places.
+  backup:
+    enabled: true
+    schedule: "0 3 * * *"
+    keepDays: 14
+    size: 20Gi
+    storageClass: ""
 
 # Only with STORAGE_BACKEND=file
 persistence:

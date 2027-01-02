@@ -2,15 +2,23 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
+  {{- if include "noemr.bundledDB" . }}
+  # A Job of the release, one per revision: the bundled database starts with
+  # the release, after hooks run. The services wait for it.
+  name: {{ include "noemr.fullname" . }}-migrate-{{ .Release.Revision }}
+  {{- else }}
   name: {{ include "noemr.fullname" . }}-migrate
+  {{- end }}
   labels:
     {{- include "noemr.labels" . | nindent 4 }}
     app.kubernetes.io/component: migrate
+  {{- if not (include "noemr.bundledDB" .) }}
   annotations:
     # Before the new services start; a failed migration stops the upgrade
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-weight: "0"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+  {{- end }}
 spec:
   backoffLimit: {{ .Values.migrate.backoffLimit }}
   ttlSecondsAfterFinished: 86400
@@ -27,6 +35,14 @@ spec:
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if include "noemr.bundledDB" . }}
+      initContainers:
+        - name: wait-for-database
+          image: {{ .Values.postgresql.image }}
+          command: ["/bin/sh", "-c", "until pg_isready -q -h {{ include "noemr.dbName" . }} -U noemr -d noemr; do sleep 2; done"]
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          resources: {{- toYaml .Values.migrate.resources | nindent 12 }}
+      {{- end }}
       containers:
         - name: migrate
           image: {{ include "noemr.image" (dict "root" . "service" "migrate") }}

@@ -34,10 +34,22 @@ app.kubernetes.io/component: {{ .component }}
 {{- if eq (.Values.config.STORAGE_BACKEND | default "file") "file" -}}true{{- end -}}
 {{- end -}}
 
+{{- define "noemr.bundledDB" -}}
+{{- if .Values.postgresql.enabled -}}true{{- end -}}
+{{- end -}}
+
+{{- define "noemr.dbName" -}}{{ include "noemr.fullname" . }}-postgresql{{- end -}}
+
 {{/* Checks that stop an install that cannot work */}}
 {{- define "noemr.validate" -}}
-{{- if and (not .Values.secrets.existingSecret) (not .Values.secrets.values.database_url) -}}
-{{- fail "set secrets.existingSecret, or secrets.values.database_url for a trial install" -}}
+{{- if and (not (include "noemr.bundledDB" .)) (not .Values.secrets.existingSecret) (not .Values.secrets.values.database_url) -}}
+{{- fail "set secrets.existingSecret, or secrets.values.database_url for a trial install, or postgresql.enabled" -}}
+{{- end -}}
+{{- if and (include "noemr.bundledDB" .) .Values.secrets.values.database_url -}}
+{{- fail "postgresql.enabled makes database_url: leave secrets.values.database_url empty" -}}
+{{- end -}}
+{{- if and (include "noemr.bundledDB" .) (ne (.Values.config.DB_AUTH | default "password") "password") -}}
+{{- fail "postgresql.enabled signs in with a password: set config.DB_AUTH=password" -}}
 {{- end -}}
 {{- if and (eq .Values.config.VAULT_PROVIDER "local") (not .Values.secrets.existingSecret) (not .Values.secrets.values.vault_local_kek) -}}
 {{- fail "VAULT_PROVIDER=local needs vault_local_kek in the Secret" -}}
@@ -58,9 +70,57 @@ app.kubernetes.io/component: {{ .component }}
 {{- end }}
 {{- end -}}
 
+{{/* With the bundled database, database_url comes from its Secret and the
+     rest from the platform Secret */}}
 {{- define "noemr.secretVolume" -}}
+{{- if include "noemr.bundledDB" . }}
+- name: secrets
+  projected:
+    defaultMode: 0440
+    sources:
+      - secret:
+          name: {{ include "noemr.secretName" . }}
+          optional: true
+          items:
+            {{- range $key, $_ := .Values.secrets.keys }}
+            {{- if ne $key "database_url" }}
+            - { key: {{ $key }}, path: {{ $key }} }
+            {{- end }}
+            {{- end }}
+      - secret:
+          name: {{ include "noemr.dbName" . }}
+          items:
+            - { key: database_url, path: database_url }
+{{- else }}
 - name: secrets
   secret:
     secretName: {{ include "noemr.secretName" . }}
     defaultMode: 0440
+{{- end }}
+{{- end -}}
+
+{{/* With the bundled database the migration is not a hook (the database is
+     not there yet when hooks run): services wait until it has run */}}
+{{- define "noemr.waitForMigrations" -}}
+{{- if include "noemr.bundledDB" .root }}
+initContainers:
+  - name: wait-for-migrations
+    image: {{ include "noemr.image" (dict "root" .root "service" "migrate") }}
+    imagePullPolicy: {{ .root.Values.image.pullPolicy }}
+    command: ["/bin/sh", "-c"]
+    args:
+      - until /app/migrate status >/tmp/status 2>/dev/null && ! grep -q ' pending$' /tmp/status; do echo "waiting for migrations"; sleep 5; done
+    securityContext: {{- toYaml .root.Values.securityContext | nindent 6 }}
+    envFrom:
+      - configMapRef:
+          name: {{ include "noemr.fullname" .root }}-config
+    env:
+      - name: SERVICE_NAME
+        value: migrate
+      {{- include "noemr.secretEnv" .root | trim | nindent 6 }}
+    resources: {{- toYaml .root.Values.migrate.resources | nindent 6 }}
+    volumeMounts:
+      - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      - { name: tmp, mountPath: /tmp }
+{{- end }}
 {{- end -}}

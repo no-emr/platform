@@ -74,6 +74,9 @@ var directDependencies = []string{
 	"github.com/aws/smithy-go",
 	"google.golang.org/api",
 	"google.golang.org/protobuf",
+	// IAM database sign-in (pkg/db): used only when DB_AUTH is aws-iam or gcp-iam
+	"github.com/aws/aws-sdk-go-v2/feature/rds/auth",
+	"golang.org/x/oauth2",
 
 	"github.com/anthropics/anthropic-sdk-go",
 	"github.com/coreos/go-oidc/v3",

@@ -1,0 +1,253 @@
+{{- if include "noemr.bundledDB" . }}
+{{- $name := include "noemr.dbName" . -}}
+{{- /* The password is made once and kept across upgrades */ -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $name -}}
+{{- $password := "" -}}
+{{- if and $existing $existing.data (hasKey $existing.data "password") -}}
+{{- $password = index $existing.data "password" | b64dec -}}
+{{- else -}}
+{{- $password = randAlphaNum 40 -}}
+{{- end -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "noemr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+  annotations:
+    # The data outlives an uninstall; so must its password
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  password: {{ $password | quote }}
+  # Inside the cluster only; the network policy admits the platform's pods
+  database_url: {{ printf "postgres://noemr:%s@%s:5432/noemr?sslmode=disable" $password $name | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "noemr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+spec:
+  selector: {{- include "noemr.selector" (dict "root" . "component" "postgresql") | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "noemr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels: {{- include "noemr.selector" (dict "root" . "component" "postgresql") | nindent 6 }}
+  # Volumes stay when the release is uninstalled or scaled down
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  template:
+    metadata:
+      labels:
+        {{- include "noemr.labels" . | nindent 8 }}
+        app.kubernetes.io/component: postgresql
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The postgres user of the official image
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgresql
+          image: {{ .Values.postgresql.image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - { name: POSTGRES_DB, value: noemr }
+            - { name: POSTGRES_USER, value: noemr }
+            - { name: POSTGRES_PASSWORD_FILE, value: /run/secrets/password }
+            - { name: POSTGRES_INITDB_ARGS, value: --data-checksums }
+            # A subdirectory: a new volume's root may hold lost+found
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec: { command: [pg_isready, -q, -U, noemr, -d, noemr] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: [pg_isready, -q, -U, noemr, -d, noemr] }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources: {{- toYaml .Values.postgresql.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: secret, mountPath: /run/secrets, readOnly: true }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: tmp, mountPath: /tmp }
+            - { name: shm, mountPath: /dev/shm }
+            {{- if .Values.postgresql.backup.enabled }}
+            # Read-only, so the backup volume is bound with the database
+            # (most storage classes bind on first use) and on its node
+            - { name: backups, mountPath: /backups, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: secret
+          secret:
+            secretName: {{ $name }}
+            items: [{ key: password, path: password }]
+            defaultMode: 0440
+        - { name: run, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+        - name: shm
+          emptyDir: { medium: Memory, sizeLimit: 256Mi }
+        {{- if .Values.postgresql.backup.enabled }}
+        - name: backups
+          persistentVolumeClaim:
+            claimName: {{ $name }}-backups
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.postgresql.storage.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgresql.storage.size }}
+{{- if .Values.postgresql.backup.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-backups
+  labels:
+    {{- include "noemr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql-backup
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.postgresql.backup.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.postgresql.backup.size }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-backup
+  labels:
+    {{- include "noemr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql-backup
+spec:
+  schedule: {{ .Values.postgresql.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            {{- include "noemr.labels" . | nindent 12 }}
+            app.kubernetes.io/component: postgresql-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # The backup volume is ReadWriteOnce and attached to the database's node
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels: {{- include "noemr.selector" (dict "root" . "component" "postgresql") | nindent 22 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: backup
+              image: {{ .Values.postgresql.image }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              securityContext: {{- toYaml .Values.securityContext | nindent 16 }}
+              env:
+                - { name: PGHOST, value: {{ $name }} }
+                - { name: PGUSER, value: noemr }
+                - { name: PGDATABASE, value: noemr }
+                - { name: KEEP_DAYS, value: {{ .Values.postgresql.backup.keepDays | quote }} }
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  PGPASSWORD="$(cat /run/secrets/password)"; export PGPASSWORD
+                  # A new pod is admitted by the network policy after a few seconds
+                  i=0; until pg_isready -q -t 5; do i=$((i+1)); [ $i -lt 30 ] || exit 1; sleep 2; done
+                  f="/backups/noemr-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  pg_dump --format=custom --compress=9 --file="$f.partial"
+                  mv "$f.partial" "$f"
+                  echo "backup: wrote $f"
+                  find /backups -maxdepth 1 -name 'noemr-*.dump*' -mtime +"$KEEP_DAYS" -delete
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+                - { name: secret, mountPath: /run/secrets, readOnly: true }
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: {{ $name }}-backups
+            - name: secret
+              secret:
+                secretName: {{ $name }}
+                items: [{ key: password, path: password }]
+                defaultMode: 0440
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+# Only the platform's own pods reach the database
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels: {{- include "noemr.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "noemr.selector" (dict "root" . "component" "postgresql") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app.kubernetes.io/instance, operator: In, values: [{{ .Release.Name | quote }}] }
+              - { key: app.kubernetes.io/component, operator: In, values: [api, mcp-server, processor, dispatcher, migrate, postgresql-backup] }
+      ports:
+        - { port: postgres }
+{{- end }}
+{{- end }}

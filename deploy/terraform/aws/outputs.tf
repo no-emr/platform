@@ -21,6 +21,12 @@ output "database_master_secret_arn" {
   value       = var.create_database ? aws_db_instance.db[0].master_user_secret[0].secret_arn : null
 }
 
+output "database_url" {
+  description = "DATABASE_URL for the services with IAM sign-in (no password); for verify-full, mount the RDS CA bundle and add sslrootcert"
+  value = var.create_database && var.db_iam_auth ? format("postgres://%s@%s/noemr?sslmode=require",
+  var.db_service_role, aws_db_instance.db[0].endpoint) : null
+}
+
 output "helm_values" {
   description = "Values for deploy/helm/noemr; add the Secret (DATABASE_URL, model key, operator token)"
   value = yamlencode({
@@ -34,6 +40,8 @@ output "helm_values" {
       STORAGE_BACKEND   = "s3"
       STORAGE_BUCKET    = aws_s3_bucket.sources.bucket
       STORAGE_S3_REGION = var.region
+      DB_AUTH           = var.create_database && var.db_iam_auth ? "aws-iam" : "password"
+      DB_AWS_REGION     = var.region
     }
   })
 }

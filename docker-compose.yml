@@ -10,7 +10,7 @@ services:
 
   # PostgreSQL Database
   postgres:
-    image: postgres:15-alpine
+    image: postgres:16-alpine
     container_name: platform-postgres
     ports:
       - "5432:5432"
@@ -279,7 +279,9 @@ networks:
 # ============================================================================
 volumes:
   postgres-data:
-    name: platform-postgres-data
+    # PostgreSQL 16; a volume made by 15 (platform-postgres-data) is left alone,
+    # since major versions differ on disk
+    name: platform-postgres16-data
   pgadmin-data:
     name: platform-pgadmin-data
   source-data:

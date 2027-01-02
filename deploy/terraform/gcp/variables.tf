@@ -52,3 +52,9 @@ variable "deletion_protection" {
   type    = bool
   default = true
 }
+
+variable "db_iam_auth" {
+  description = "Services sign in to Cloud SQL as the service account's IAM user (DB_AUTH=gcp-iam) instead of a password"
+  type        = bool
+  default     = true
+}

@@ -77,3 +77,15 @@ variable "deletion_protection" {
   type        = bool
   default     = true
 }
+
+variable "db_iam_auth" {
+  description = "Services sign in to RDS with IAM tokens (DB_AUTH=aws-iam) instead of a password"
+  type        = bool
+  default     = true
+}
+
+variable "db_service_role" {
+  description = "Database role the services sign in as with IAM (created by deploy/sql/service-role.sql)"
+  type        = string
+  default     = "noemr_service"
+}

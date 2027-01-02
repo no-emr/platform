@@ -133,6 +133,14 @@ type DatabaseConfig struct {
 	// AppRole is assumed (SET LOCAL ROLE) in tenant-scoped transactions so RLS applies.
 	// Empty disables SET ROLE.
 	AppRole string
+
+	// Auth is how the services sign in: "password" (in DSN, the default),
+	// "aws-iam" (an RDS IAM token per connection) or "gcp-iam" (a Cloud SQL
+	// IAM access token per connection). With IAM, DSN carries no password.
+	Auth string
+	// AWSRegion is the RDS instance's region for aws-iam (default: the AWS
+	// SDK's configured region)
+	AWSRegion string
 }
 
 // AIConfig holds AI provider configuration
@@ -427,6 +435,8 @@ func loadDatabaseConfig() DatabaseConfig {
 		MaxIdleConns:    getEnvAsInt("DB_MAX_IDLE_CONNS", 10),
 		ConnMaxLifetime: getEnvAsDuration("DB_CONN_MAX_LIFETIME", time.Hour),
 		ConnMaxIdleTime: getEnvAsDuration("DB_CONN_MAX_IDLE_TIME", 10*time.Minute),
+		Auth:            getEnv("DB_AUTH", "password"),
+		AWSRegion:       getEnv("DB_AWS_REGION", ""),
 		AppRole:         getEnv("DB_APP_ROLE", "noemr_app"),
 	}
 }

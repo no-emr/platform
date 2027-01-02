@@ -108,6 +108,13 @@ resource "google_sql_database_instance" "db" {
       enabled                        = true
       point_in_time_recovery_enabled = true
     }
+    dynamic "database_flags" {
+      for_each = var.db_iam_auth ? [1] : []
+      content {
+        name  = "cloudsql.iam_authentication"
+        value = "on"
+      }
+    }
   }
 }
 
@@ -128,4 +135,25 @@ resource "google_sql_user" "owner" {
   name     = "noemr_owner"
   instance = google_sql_database_instance.db[0].name
   password = random_password.db[0].result
+}
+
+# IAM sign-in: the service account is a database user, signing in with its
+# OAuth token. Its privileges come from deploy/sql/service-role.sql, run once
+# as noemr_owner.
+locals {
+  db_iam_user = trimsuffix(google_service_account.platform.email, ".gserviceaccount.com")
+}
+
+resource "google_sql_user" "service" {
+  count    = var.create_database && var.db_iam_auth ? 1 : 0
+  name     = local.db_iam_user
+  instance = google_sql_database_instance.db[0].name
+  type     = "CLOUD_IAM_SERVICE_ACCOUNT"
+}
+
+resource "google_project_iam_member" "db_sign_in" {
+  for_each = var.create_database && var.db_iam_auth ? toset(["roles/cloudsql.client", "roles/cloudsql.instanceUser"]) : toset([])
+  project  = var.project_id
+  role     = each.value
+  member   = "serviceAccount:${google_service_account.platform.email}"
 }

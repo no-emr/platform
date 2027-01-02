@@ -74,7 +74,7 @@ Any fact write then arrives within a few seconds. Signature check and retries: [
 make check                       # fmt, vet, lint (if installed), unit tests, ontology in sync
 
 # Integration tests: a throwaway Postgres, not the dev database
-docker run -d --name noemr-test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=noemr_test -p 55432:5432 postgres:15
+docker run -d --name noemr-test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=noemr_test -p 55432:5432 postgres:16
 NOEMR_TEST_DATABASE_URL='postgres://postgres:test@localhost:55432/noemr_test?sslmode=disable' \
   go test -tags=integration -count=1 ./tests/integration/
 docker rm -f noemr-test

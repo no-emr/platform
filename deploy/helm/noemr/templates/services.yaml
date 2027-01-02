@@ -26,6 +26,7 @@ spec:
         app.kubernetes.io/component: {{ $c.name }}
       annotations:
         checksum/config: {{ toJson $root.Values.config | sha256sum }}
+        checksum/secrets: {{ toJson $root.Values.secrets.values | sha256sum }}
     spec:
       serviceAccountName: {{ include "noemr.serviceAccount" $root }}
       automountServiceAccountToken: false
@@ -33,6 +34,7 @@ spec:
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       securityContext: {{- toYaml $root.Values.podSecurityContext | nindent 8 }}
+      {{- include "noemr.waitForMigrations" (dict "root" $root) | nindent 6 }}
       containers:
         - name: {{ $c.name }}
           image: {{ include "noemr.image" (dict "root" $root "service" $c.service) }}
